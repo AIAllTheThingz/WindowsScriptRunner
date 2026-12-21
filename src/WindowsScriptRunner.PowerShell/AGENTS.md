@@ -1,6 +1,6 @@
 # PowerShell Execution Boundary Instructions
 
-These instructions apply to `src/WindowsScriptRunner.PowerShell/` in addition to the repository root `AGENTS.md`.
+These instructions apply to `src/WindowsScriptRunner.PowerShell/`.
 
 - Maintain PowerShell as a bounded out-of-process execution boundary; do not silently replace it with in-process or arbitrary script execution.
 - Preserve explicit executable path, argument, working-directory, timeout, cancellation, stdout/stderr, and exit-code handling.
