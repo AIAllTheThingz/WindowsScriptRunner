@@ -170,6 +170,25 @@ public sealed class JobQueueWorkerTests
     }
 
     [Fact]
+    public async Task StaleHeartbeatRefusesClaimWithoutStoppingQueueLoop()
+    {
+        using var fixture = await RegisteredFixtureAsync();
+        AddJobs(fixture, 1);
+        fixture.Clock.Advance(TimeSpan.FromSeconds(fixture.Options.WorkerStaleAfterSeconds + 1));
+        var handler = new CompletingDryRunHandler(fixture);
+        var worker = fixture.QueueService(new SystemWorkerDelay(), handler);
+
+        await worker.StartAsync(CancellationToken.None);
+        await WaitUntilAsync(() => fixture.Candidates.CallCount >= 2);
+        Assert.Equal(0, handler.Count);
+        fixture.Workers.Worker!.RecordHeartbeat(fixture.Clock.UtcNow);
+        await handler.Completed.WaitAsync(TimeSpan.FromSeconds(3));
+        await worker.StopAsync(CancellationToken.None);
+
+        Assert.Equal(1, handler.Count);
+    }
+
+    [Fact]
     public async Task HandlerExceptionIsObservedAndSafelyReleasesUnstartedLease()
     {
         using var fixture = await RegisteredFixtureAsync();

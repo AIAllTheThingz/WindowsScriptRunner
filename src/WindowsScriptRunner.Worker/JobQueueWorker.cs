@@ -174,6 +174,15 @@ public sealed class JobQueueWorker(
                             candidate.JobId,
                             candidate.WorkKind);
                     }
+                    catch (ApplicationValidationException exception)
+                    {
+                        // The stored heartbeat can briefly be stale when SQL Server returns before the next heartbeat.
+                        logger.LogWarning(
+                            exception,
+                            "Worker {WorkerNodeId} was refused job {JobId} and will retry.",
+                            identity.NodeId,
+                            candidate.JobId);
+                    }
                     catch (PersistenceUnavailableException exception)
                     {
                         state.MarkPollFailure();
