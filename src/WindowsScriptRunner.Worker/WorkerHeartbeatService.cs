@@ -27,21 +27,12 @@ public sealed class WorkerHeartbeatService(
             random);
         var lastSuccess = clock.UtcNow;
         var nextDelay = interval;
-        PersistenceUnavailableException? lastPersistenceFailure = null;
 
         try
         {
             while (!stoppingToken.IsCancellationRequested)
             {
                 await delay.DelayAsync(nextDelay, stoppingToken);
-                if (lastPersistenceFailure is not null &&
-                    clock.UtcNow - lastSuccess >= staleAfter)
-                {
-                    throw new InvalidOperationException(
-                        "Worker heartbeat could not be persisted within the configured liveness window.",
-                        lastPersistenceFailure);
-                }
-
                 try
                 {
                     await using var scope = scopeFactory.CreateAsyncScope();
@@ -51,7 +42,6 @@ public sealed class WorkerHeartbeatService(
                             new RecordWorkerHeartbeatCommand(identity.NodeId),
                             stoppingToken);
                     lastSuccess = clock.UtcNow;
-                    lastPersistenceFailure = null;
                     nextDelay = interval;
                     state.MarkHeartbeat(true);
                     metrics.HeartbeatSuccess();
@@ -63,25 +53,17 @@ public sealed class WorkerHeartbeatService(
                 }
                 catch (PersistenceUnavailableException exception)
                 {
-                    lastPersistenceFailure = exception;
                     state.MarkHeartbeat(false);
                     metrics.HeartbeatFailure();
-                    logger.LogWarning(
+                    var sinceLastSuccess = clock.UtcNow - lastSuccess;
+                    // Stay up and keep retrying: a stopped service would not resume when SQL Server returns.
+                    logger.Log(
+                        sinceLastSuccess >= staleAfter ? LogLevel.Error : LogLevel.Warning,
                         exception,
-                        "Worker {WorkerNodeId} heartbeat persistence is unavailable.",
-                        identity.NodeId);
-                    var remaining = staleAfter - (clock.UtcNow - lastSuccess);
-                    if (remaining <= TimeSpan.Zero)
-                    {
-                        throw new InvalidOperationException(
-                            "Worker heartbeat could not be persisted within the configured liveness window.",
-                            exception);
-                    }
-
-                    var retryDelay = failureBackoff.Next();
-                    nextDelay = retryDelay < remaining
-                        ? retryDelay
-                        : remaining;
+                        "Worker {WorkerNodeId} heartbeat persistence is unavailable; no heartbeat stored for {SecondsSinceHeartbeat} seconds. New claims are paused.",
+                        identity.NodeId,
+                        (long)sinceLastSuccess.TotalSeconds);
+                    nextDelay = failureBackoff.Next();
                 }
             }
         }

@@ -7,7 +7,7 @@ Startup requires `ConnectionStrings:WindowsScriptRunner` and a stable `Worker:No
 Hosted services:
 
 - `WorkerRegistrationHostedService` registers identity, capabilities, and initial heartbeat atomically.
-- `WorkerHeartbeatService` persists liveness and fails after the configured stale window.
+- `WorkerHeartbeatService` persists liveness, pauses claims while SQL Server is unavailable, and logs errors past the configured stale window.
 - `JobQueueWorker` polls only handler-supported work, owns backoff/concurrency/renewal/drain behavior, and tracks every dispatch.
 - `ExpiredLeaseRecoveryService` revalidates and resolves expired leases in bounded batches.
 

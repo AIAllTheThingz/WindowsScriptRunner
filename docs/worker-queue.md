@@ -6,7 +6,7 @@ The Worker provides durable lease coordination and, when enabled, exactly one pr
 
 The configured `NodeId` is the durable `WorkerNodeId`. Production requires a non-empty GUID and never generates or persists an arbitrary identity file. `AllowEphemeralNodeId` defaults to false and exists only for explicit development use. Startup creates or loads the node, requires the configured name to match, rejects a disabled row, atomically synchronizes capabilities, records a heartbeat, and commits once.
 
-Normal heartbeat uses a fresh scope, records SQL Server UTC, and creates no audit event. A persistence failure marks heartbeat unhealthy immediately, stopping new acquisitions. Transient failures use bounded persistence backoff capped by the remaining liveness window, with no extra heartbeat-interval wait before retry. If no successful heartbeat can be stored within `WorkerStaleAfterSeconds`, the heartbeat service fails rather than allowing an invisible worker to continue claiming.
+Normal heartbeat uses a fresh scope, records SQL Server UTC, and creates no audit event. A persistence failure marks heartbeat unhealthy immediately, stopping new acquisitions. Failures retry with persistence backoff bounded by `PersistenceFailureBackoffMaximumSeconds` for as long as SQL Server is unavailable. The Worker process stays up and claims nothing until a heartbeat is stored again, so it resumes without operator action. Once no heartbeat has been stored for `WorkerStaleAfterSeconds`, each further failure is logged as an error instead of a warning; alert on that. Failures other than SQL Server unavailability still stop the service.
 
 ## Handler registry and polling
 

@@ -8,6 +8,9 @@ namespace WindowsScriptRunner.Infrastructure.Persistence;
 
 internal static class SqlExceptionTranslator
 {
+    // SqlClient raises lost or refused connections at this severity; their numbers vary by OS and transport.
+    private const byte ConnectionFailureSeverity = 20;
+
     private static readonly HashSet<int> ConnectionFailureNumbers =
     [
         2,
@@ -16,10 +19,15 @@ internal static class SqlExceptionTranslator
         64,
         233,
         258,
+        922,
         1205,
         4060,
+        6005,
         10928,
         10929,
+        17142,
+        17187,
+        18401,
         40197,
         40501,
         40613,
@@ -155,7 +163,8 @@ internal static class SqlExceptionTranslator
             -2 => new PersistenceUnavailableException(
                 "The persistence operation timed out.",
                 operationException),
-            _ when ConnectionFailureNumbers.Contains(sqlException.Number) =>
+            _ when sqlException.Class >= ConnectionFailureSeverity ||
+                ConnectionFailureNumbers.Contains(sqlException.Number) =>
                 new PersistenceUnavailableException(
                     "SQL Server is unavailable.",
                     operationException),

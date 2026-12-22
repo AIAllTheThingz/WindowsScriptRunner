@@ -295,7 +295,7 @@ public sealed class WorkerFoundationTests
     {
         var fixture = new WorkerServiceFixture();
         await fixture.RegistrationService().StartAsync(CancellationToken.None);
-        fixture.UnitOfWork.FailNextCommit = true;
+        fixture.UnitOfWork.FailuresRemaining = 1;
         var delay = new GatedAdvancingDelay(fixture.Clock);
         var service = fixture.HeartbeatService(delay);
 
@@ -314,25 +314,25 @@ public sealed class WorkerFoundationTests
     }
 
     [Fact]
-    public async Task ProlongedHeartbeatFailureFailsServiceAndIsNotLoggedAsClean()
+    public async Task HeartbeatOutageBeyondLivenessWindowIsLoggedAsErrorAndThenRecovers()
     {
         var fixture = new WorkerServiceFixture();
         await fixture.RegistrationService().StartAsync(CancellationToken.None);
-        fixture.UnitOfWork.AlwaysFail = true;
-        var delay = new AdvancingDelay(fixture.Clock, maximumCompletions: 20);
+        fixture.UnitOfWork.FailuresRemaining = 6;
+        var delay = new AdvancingDelay(fixture.Clock, maximumCompletions: 7);
         var service = fixture.HeartbeatService(delay);
 
         await service.StartAsync(CancellationToken.None);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ExecuteTask!);
+        await fixture.UnitOfWork.WaitForCommitsAsync(2);
 
-        Assert.Equal(
-            TimeSpan.FromSeconds(fixture.Options.WorkerStaleAfterSeconds),
-            delay.CompletedDuration);
-        Assert.False(fixture.State.HeartbeatHealthy);
+        Assert.True(
+            delay.CompletedDuration >
+            TimeSpan.FromSeconds(fixture.Options.WorkerStaleAfterSeconds));
+        Assert.False(service.ExecuteTask!.IsCompleted);
+        await service.StopAsync(CancellationToken.None);
+        Assert.True(fixture.State.HeartbeatHealthy);
+        Assert.Contains(fixture.HeartbeatLogger.Levels, level => level == LogLevel.Warning);
         Assert.Contains(fixture.HeartbeatLogger.Levels, level => level == LogLevel.Error);
-        Assert.DoesNotContain(
-            fixture.HeartbeatLogger.Messages,
-            message => message.Contains("stopped cleanly", StringComparison.Ordinal));
     }
 
     private sealed class ReturningHandler(JobWorkKind workKind) : IJobWorkHandler
@@ -704,15 +704,15 @@ internal sealed class FakeUnitOfWork : IUnitOfWork
     private int _failureCount;
     public int CommitCount => Volatile.Read(ref _commitCount);
     public int FailureCount => Volatile.Read(ref _failureCount);
-    public bool FailNextCommit { get; set; }
+    public int FailuresRemaining { get; set; }
     public bool AlwaysFail { get; set; }
 
     public Task CommitAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (AlwaysFail || FailNextCommit)
+        if (AlwaysFail || FailuresRemaining > 0)
         {
-            FailNextCommit = false;
+            FailuresRemaining--;
             Interlocked.Increment(ref _failureCount);
             throw new PersistenceUnavailableException(
                 "Test persistence unavailable.",

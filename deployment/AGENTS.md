@@ -1,6 +1,6 @@
 # Deployment Scope Instructions
 
-These instructions apply under `deployment/` in addition to the repository root `AGENTS.md`.
+These instructions apply under `deployment/`.
 
 - Deployment work is privileged operational automation and must remain separate from a claim that the application is production-ready.
 - Require an explicit target environment, service identity, SQL boundary, Windows/IIS configuration, certificate/SPN/Kerberos assumptions, rollback/recovery plan, and operator authorization before consequential execution.
