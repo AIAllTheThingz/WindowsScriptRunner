@@ -52,6 +52,8 @@ From the repository root in PowerShell 7.4 or later on Windows:
 
 The script prompts for a database and existing Windows administrator group, resolves the group SID, applies migrations, and starts Web and Worker. Accept the Windows development-certificate trust dialog when prompted. Configuration and logs stay under your local application-data directory. Subsequent runs reuse saved settings and healthy managed processes.
 
+Add `-EnableInventory` to run the Local Host Inventory job end to end from the portal's Jobs page. It is off by default.
+
 Use `-Action Stop` or `-Action Restart` with the same script. See [development setup](docs/development-setup.md) for SQL permissions, overrides, recovery, and limitations, and [test setup validation](docs/test-environment-validation.md) for actual verification status.
 
 ## Validate the solution

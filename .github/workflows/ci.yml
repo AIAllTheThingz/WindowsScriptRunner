@@ -31,3 +31,13 @@ jobs:
       - run: dotnet format --verify-no-changes --no-restore
       - run: dotnet build --configuration Release --no-restore
       - run: dotnet test --configuration Release --no-build
+      - name: Test environment setup tests
+        shell: pwsh
+        run: |
+          Import-Module Pester -MinimumVersion 5.0
+          Invoke-Pester -Path tests/Setup-TestEnvironment.Tests.ps1 -CI
+      - name: Deployment script tests (IIS tooling requires Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          Import-Module Pester -MinimumVersion 5.0
+          Invoke-Pester -Path deployment/tests -CI

@@ -1,8 +1,10 @@
 # Windows Script Runner handoff
 
-**22 December 2026 · main · [811ee99](https://github.com/AIAllTheThingz/WindowsScriptRunner/commit/811ee99)**
+**21 December 2026 · main · [536ab98](https://github.com/AIAllTheThingz/WindowsScriptRunner/commit/536ab98)**
 
-**Phase 9B is blocked.** The application and deployment tools are merged. The next action is for the release owner to open a protected change record, identify the representative Windows Server/IIS and SQL Server environment, and secure named owners and a maintenance window. Production approval, pilot and release are outstanding.
+**Direction:** grow this into a tool for the team and about 800 servers, with a server inventory, remote targets and patch-level reports. Work proceeds in four steps: accept the test environment, harden the installers, build the portal pages, then design and build remote inventory and patch reporting. The [roadmap](docs/roadmap.md#direction) tracks them.
+
+**Production is still blocked at Phase 9B.** Development continues in parallel. The application and deployment tools are merged. The next action is for the release owner to open a protected change record, identify the representative Windows Server/IIS and SQL Server environment, and secure named owners and a maintenance window. Production approval, pilot and release are outstanding.
 
 Use the [roadmap](docs/roadmap.md) for scope and sequencing and the [deployment runbook](docs/phase-9-deployment.md) for the acceptance record and exact procedures. Update the roadmap when scope or milestone status changes. This handoff records the state at the commit above.
 
@@ -10,7 +12,7 @@ Use the [roadmap](docs/roadmap.md) for scope and sequencing and the [deployment 
 
 The .NET 10 Razor Pages portal authenticates users through Windows Negotiate and authorizes by group SID. SQL Server stores jobs, leases, audit evidence and typed reports. A Windows Worker claims supported jobs and runs a reviewed script in a bounded PowerShell 7.4+ child process. Process isolation provides execution limits, with no OS sandbox.
 
-The only executable package is **windows.local-host-inventory 1.0.0**. It is hash-pinned, local to the approved Worker, parameterless, ReadOnly and DryRun-only. Keep startup migrations, inventory enablement and startup registration disabled by default. The portal supports a fixed inventory request and authorized typed report views. It provides no arbitrary commands, uploads or raw-output downloads.
+The only executable package is **windows.local-host-inventory 1.0.0**. It is hash-pinned, local to the approved Worker, parameterless, ReadOnly and DryRun-only. Keep startup migrations, inventory enablement and startup registration disabled by default. The portal supports a fixed inventory request and authorized typed report views. It provides no arbitrary commands, uploads or raw-output downloads. Remote targets are planned and do not exist yet.
 
 ## Completed work
 
@@ -35,15 +37,17 @@ The [merged pull requests](https://github.com/AIAllTheThingz/WindowsScriptRunner
 
 [PR #18](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/18) reports recovery after separate SQL Server 2022 stop and freeze exercises with one Worker process. Installed-service recovery remains to be demonstrated. Use the [validation report](docs/validation-report.md) for earlier results and [development setup](docs/development-setup.md) and [validation commands](README.md#validate-the-solution) to reproduce checks. Revalidate the exact release candidate if it changes.
 
-## One-command test environment — pending acceptance
+## One-command test environment
 
-Branch `codex/test-environment-setup` includes the following changes on top of PR #18. Both hosts accept an optional absolute JSON file via `WindowsScriptRunnerConfig`. Environment variables and command-line overrides take precedence.
+[PR #19](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/19) added `Setup-TestEnvironment.ps1`. Both hosts accept an optional absolute JSON file via `WindowsScriptRunnerConfig`; environment variables and command-line overrides take precedence.
 
-- Modified files include `README.md`, `docs/development-setup.md` and both Web and Worker `Program.cs` entry points.
-- New files are `Setup-TestEnvironment.ps1`, `tests/Setup-TestEnvironment.Tests.ps1` and `docs/test-environment-validation.md`.
-- The local validation record reports 742 .NET and 14 Pester tests passing on the earlier baseline. It records an earlier timeout, a certificate-trust blocker and user-reported startup success. A separate Windows run on this branch passed the Release build, 772 .NET tests, 23 Pester tests, formatting and the EF pending-model check.
-- [ ] Review the setup changes and configuration precedence before merge.
-- [ ] Verify trusted HTTPS startup, rerun with data preservation, stop/restart, failure recovery and adoption of existing installations. Record results and submit the reviewed changes for merge.
+The live checks were completed on 21 December 2026 on Windows 11 with SQL Server and a non-elevated session. The [validation record](docs/test-environment-validation.md) has the results.
+
+- [x] Trusted HTTPS startup, rerun with data preserved, stop/restart, failure recovery, and adoption of an existing database.
+- [x] The inventory job end to end: portal request, Worker claim, isolated execution, typed report. `-EnableInventory` turns it on; it stays off by default.
+- [x] Both Pester suites run in CI.
+
+The checks found and fixed four defects: reruns failed without elevation, an old certificate with a missing key broke certificate selection, adoption collided with the registered Worker name, and a Worker heartbeat could make a valid job request or lease claim fail with a conflict.
 
 ## Phase 9B — remaining acceptance work
 
@@ -71,8 +75,10 @@ Record each outcome, evidence location, reviewer and date against the same relea
 - [ ] Review user, administrator, accessibility, install, upgrade and recovery guidance. Prove a clean install and test an upgrade from the pilot if artifacts or configuration changed.
 - [ ] Obtain release, support, security, operations and rollback approvals tied to the exact artifact and supported environment. Record rollout and operational verification separately.
 
-## Beyond the committed release
+## Remote targets and later work
 
-Additional reviewed local ReadOnly packages, discovery beyond the compiled allowlist, more typed report families, remote targets and credential injection, and side-effecting automation are unscheduled. Each needs separate design, threat analysis, authorization, failure recovery, tests and approval. Arbitrary script upload and command execution are outside the product plan.
+Remote targets, the server inventory and the patch-level report are scheduled as step 4 of the [roadmap](docs/roadmap.md#direction). The design, including how credentials are handled, must be approved before any code is written.
+
+Other reviewed local ReadOnly packages, discovery beyond the compiled allowlist, further typed report families and side-effecting automation are unscheduled. Each needs separate design, threat analysis, authorization, failure recovery, tests and approval. Arbitrary script upload and command execution are outside the product plan.
 
 For deeper context see the [architecture](docs/architecture.md), [authorization matrix](docs/authorization-matrix.md), [approval workflow](docs/approval-workflow.md), [Worker queue](docs/worker-queue.md), [security model](docs/security.md) and [deployment scripts](deployment/).

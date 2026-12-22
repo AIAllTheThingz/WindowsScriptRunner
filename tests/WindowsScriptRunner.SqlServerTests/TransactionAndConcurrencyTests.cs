@@ -65,6 +65,45 @@ public sealed class TransactionAndConcurrencyTests
     }
 
     [Fact]
+    public async Task InventoryRequestSucceedsWhenWorkerHeartbeatsBeforeCommit()
+    {
+        await using var database = await SqlServerDatabase.CreateAsync();
+        var script = LocalHostInventoryPackageMetadata.CreateDefinition(SqlServerTestData.Time);
+        var worker = new WorkerNode(
+            WorkerNodeId.New(),
+            "inventory-worker",
+            SqlServerTestData.Time);
+        await using (var seed = new PersistenceTestScope(database))
+        {
+            await seed.Scripts.AddAsync(script, CancellationToken.None);
+            await seed.Workers.AddAsync(worker, CancellationToken.None);
+            await seed.UnitOfWork.CommitAsync(CancellationToken.None);
+        }
+
+        await using var request = new PersistenceTestScope(database);
+        var handler = new RequestLocalHostInventoryHandler(
+            request.Scripts,
+            request.Workers,
+            request.Jobs,
+            request.Audits,
+            new ConcurrentWorkerChangeUnitOfWork(
+                database,
+                request.UnitOfWork,
+                worker.Id,
+                item => item.RecordHeartbeat(SqlServerTestData.Time.AddMinutes(1))),
+            new FixedClock(SqlServerTestData.Time.AddMinutes(1)),
+            new FixedCurrentUser(SqlServerTestData.Requester),
+            new LocalHostInventoryRequestTarget(worker.Id));
+
+        var jobId = await handler.HandleAsync(
+            new RequestLocalHostInventoryCommand(),
+            CancellationToken.None);
+
+        await using var verification = new PersistenceTestScope(database);
+        Assert.NotNull(await verification.Jobs.GetByIdAsync(jobId, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task JobAndAuditCommitAtomically()
     {
         await using var database = await SqlServerDatabase.CreateAsync();
@@ -297,10 +336,11 @@ public sealed class TransactionAndConcurrencyTests
                 acquisition.Workers,
                 acquisition.FencingTokens,
                 acquisition.Audits,
-                new ConcurrentWorkerDisableUnitOfWork(
+                new ConcurrentWorkerChangeUnitOfWork(
                     database,
                     acquisition.UnitOfWork,
-                    worker.Id),
+                    worker.Id,
+                    item => item.Disable()),
                 new FixedClock(job.UpdatedUtc.AddMinutes(1)));
 
             await Assert.ThrowsAsync<ApplicationConflictException>(
@@ -726,10 +766,11 @@ public sealed class TransactionAndConcurrencyTests
         }
     }
 
-    private sealed class ConcurrentWorkerDisableUnitOfWork(
+    private sealed class ConcurrentWorkerChangeUnitOfWork(
         SqlServerDatabase database,
         IUnitOfWork inner,
-        WorkerNodeId workerNodeId) : IUnitOfWork
+        WorkerNodeId workerNodeId,
+        Action<WorkerNode> change) : IUnitOfWork
     {
         public async Task CommitAsync(CancellationToken cancellationToken)
         {
@@ -739,7 +780,7 @@ public sealed class TransactionAndConcurrencyTests
                     await competing.Workers.GetByIdAsync(
                         workerNodeId,
                         cancellationToken));
-                worker.Disable();
+                change(worker);
                 await competing.Workers.UpdateAsync(worker, cancellationToken);
                 await competing.UnitOfWork.CommitAsync(cancellationToken);
             }
