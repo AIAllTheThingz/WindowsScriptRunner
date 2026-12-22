@@ -557,6 +557,20 @@ function Assert-StateDirectorySecurity {
     }
 }
 
+function ConvertTo-ProcessStartUtc {
+    param([AllowNull()][object]$Value)
+
+    # ConvertFrom-Json can already have parsed the round-trip timestamp.
+    if ($Value -is [datetime]) {
+        return $Value.ToUniversalTime()
+    }
+    $parsed = [datetime]::MinValue
+    if ([datetime]::TryParse([string]$Value, [cultureinfo]::InvariantCulture,
+            [Globalization.DateTimeStyles]::RoundtripKind, [ref]$parsed)) {
+        return $parsed.ToUniversalTime()
+    }
+}
+
 function Assert-ManagedProcessRecord {
     [CmdletBinding()]
     param(
@@ -576,9 +590,8 @@ function Assert-ManagedProcessRecord {
     $executablePath = Get-ObjectProperty $Record 'ExecutablePath'
     $applicationPath = Get-ObjectProperty $Record 'ApplicationPath'
     $configurationPath = Get-ObjectProperty $Record 'ConfigurationPath'
-    $parsedStartedUtc = [datetime]::MinValue
     if ($null -eq $id -or [int64]$id -lt 1 -or
-        -not [datetime]::TryParse([string]$startedUtc, [ref]$parsedStartedUtc) -or
+        $null -eq (ConvertTo-ProcessStartUtc $startedUtc) -or
         [IO.Path]::GetFileName([string]$executablePath) -ne 'dotnet.exe' -or
         -not ([IO.Path]::GetFullPath([string]$applicationPath)).Equals(
             [IO.Path]::GetFullPath($expectedApplication), [StringComparison]::OrdinalIgnoreCase) -or
@@ -618,10 +631,10 @@ function Get-ManagedProcess {
     $executablePath = Get-ObjectProperty $Record 'ExecutablePath'
     $applicationPath = Get-ObjectProperty $Record 'ApplicationPath'
     $configurationPath = Get-ObjectProperty $Record 'ConfigurationPath'
-    $parsedStartedUtc = [datetime]::MinValue
+    $recordedStartedUtc = ConvertTo-ProcessStartUtc $startedUtc
     if ($null -eq $Record -or $null -eq $id -or $null -eq $startedUtc -or
         -not $executablePath -or -not $applicationPath -or -not $configurationPath -or
-        -not [datetime]::TryParse([string]$startedUtc, [ref]$parsedStartedUtc)) {
+        $null -eq $recordedStartedUtc) {
         return $null
     }
 
@@ -636,7 +649,6 @@ function Get-ManagedProcess {
             [WindowsScriptRunner.NativeAccounts]::SplitCommandLine([string]$actual.CommandLine)
         })
     $actualStartedUtc = if ($null -ne $actual) { ([datetime]$actual.CreationDate).ToUniversalTime() } else { [datetime]::MinValue }
-    $recordedStartedUtc = $parsedStartedUtc.ToUniversalTime()
     if ($null -eq $actual -or
         -not ([IO.Path]::GetFullPath([string]$actual.ExecutablePath)).Equals([IO.Path]::GetFullPath([string]$executablePath), [StringComparison]::OrdinalIgnoreCase) -or
         [Math]::Abs(($actualStartedUtc - $recordedStartedUtc).TotalMilliseconds) -gt 1 -or

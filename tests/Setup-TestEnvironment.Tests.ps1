@@ -164,6 +164,29 @@ Describe 'Setup-TestEnvironment safety' {
         { Get-ManagedProcess ([PSCustomObject]@{}) } | Should -Not -Throw
     }
 
+    It 'recognizes a saved process after a JSON round trip and rejects a reused PID' {
+        $path = Join-Path $TestDrive 'process.json'
+        @{
+            Id = 42
+            StartedUtc = '2026-09-07T00:00:00.4567890Z'
+            ExecutablePath = 'C:\tools\dotnet.exe'
+            ApplicationPath = 'C:\apps\WindowsScriptRunner.Web.dll'
+            ConfigurationPath = 'C:\state\app.json'
+        } | ConvertTo-Json | Set-Content -LiteralPath $path
+        $record = Read-JsonFile $path
+        Mock Get-Process { [PSCustomObject]@{ Id = 42 } }
+        Mock Get-CimInstance {
+            [PSCustomObject]@{
+                ExecutablePath = 'C:\tools\dotnet.exe'
+                CreationDate = [datetime]'2026-09-07T00:00:00.4567890Z'
+                CommandLine = 'dotnet.exe C:\apps\WindowsScriptRunner.Web.dll --TestEnvironment:ConfigurationPath=C:\state\app.json'
+            }
+        }
+        (Get-ManagedProcess $record).Id | Should -Be 42
+        $record.StartedUtc = '2026-09-07T00:00:00.4607890Z'
+        Get-ManagedProcess $record | Should -BeNullOrEmpty
+    }
+
     It 'does not match a live PID when its command names a different application' {
         $Record = [PSCustomObject]@{
             Id = 42
