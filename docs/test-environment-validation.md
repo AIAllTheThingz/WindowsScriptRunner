@@ -29,7 +29,7 @@ Defects found and fixed:
 - **Adoption created a second Worker with an existing name**, so the Worker exited. Setup now reuses the identity this computer already registered.
 - **A Worker heartbeat between reading and saving made job requests and lease claims fail with a conflict.** The save now rechecks whether the Worker is still enabled instead of comparing its row version.
 
-Repository checks on the same change: Release build with zero warnings, **773 .NET tests** passed with zero failures or skips, 29 setup and 19 deployment Pester tests passed, and format, PSScriptAnalyzer and the EF pending-model check were clean.
+Repository checks on the same change: Release build with zero warnings, **773 .NET tests** passed with zero failures or skips, 29 setup and 19 deployment Pester tests passed, and format and the EF pending-model check were clean. PSScriptAnalyzer reported nothing on the setup script, and five "assigned but never used" warnings on its test file, which are false positives for variables set in Pester `BeforeAll` blocks.
 
 ## Final repository checks (September)
 
