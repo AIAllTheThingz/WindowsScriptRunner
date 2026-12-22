@@ -131,7 +131,7 @@ Describe 'Worker service installation' -Skip:(-not $disposableRunner) {
             Stop-Service -Name $serviceName -Force
             & sc.exe delete $serviceName | Out-Null
         }
-        Remove-Item -LiteralPath $testRoot -Recurse -Force
+        # The folder goes with the disposable runner: Windows can still hold its files just after the stop.
     }
 
     It 'installs a stopped automatic service with restart actions from a locked folder' {
