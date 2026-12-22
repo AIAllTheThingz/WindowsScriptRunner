@@ -56,6 +56,7 @@ public sealed record JobSummaryResponse(
     Guid Id,
     Guid ScriptDefinitionId,
     Guid ScriptVersionId,
+    string ScriptDisplayName,
     string RequestedPhase,
     string Status,
     string RequestedBy,

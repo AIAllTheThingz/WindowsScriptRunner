@@ -16,6 +16,7 @@ using WindowsScriptRunner.Application.Abstractions;
 using WindowsScriptRunner.Application.Reports;
 using WindowsScriptRunner.Automation;
 using WindowsScriptRunner.Contracts.Jobs;
+using WindowsScriptRunner.Contracts.Workers;
 using WindowsScriptRunner.Domain;
 using WindowsScriptRunner.Domain.Auditing;
 using WindowsScriptRunner.Domain.Identifiers;
@@ -49,25 +50,25 @@ public sealed class PortalWebFlowTests
             AllowAutoRedirect = false,
         });
 
-        var denied = await SendAsAsync(client, HttpMethod.Get, "/Jobs", RequesterSid);
+        var denied = await SendAsAsync(client, HttpMethod.Get, "/Jobs/Request", RequesterSid);
         var get = await SendAsAsync(
             client,
             HttpMethod.Get,
-            "/Jobs",
+            "/Jobs/Request",
             RequesterSid,
             OperatorGroupSid);
         var token = ExtractAntiforgeryToken(await get.Content.ReadAsStringAsync());
         var post = await SendAsAsync(
             client,
             HttpMethod.Post,
-            "/Jobs",
+            "/Jobs/Request",
             RequesterSid,
             OperatorGroupSid,
             new Dictionary<string, string>());
         var wrongRolePost = await SendAsAsync(
             client,
             HttpMethod.Post,
-            "/Jobs",
+            "/Jobs/Request",
             RequesterSid,
             form: new Dictionary<string, string>
             {
@@ -76,7 +77,7 @@ public sealed class PortalWebFlowTests
         var invalidTokenPost = await SendAsAsync(
             client,
             HttpMethod.Post,
-            "/Jobs",
+            "/Jobs/Request",
             RequesterSid,
             OperatorGroupSid,
             new Dictionary<string, string>
@@ -84,7 +85,7 @@ public sealed class PortalWebFlowTests
                 ["__RequestVerificationToken"] = "invalid",
             });
         var anonymousPost = await client.PostAsync(
-            "/Jobs",
+            "/Jobs/Request",
             new FormUrlEncodedContent(new Dictionary<string, string>()));
 
         Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
@@ -110,7 +111,7 @@ public sealed class PortalWebFlowTests
         var get = await SendAsAsync(
             client,
             HttpMethod.Get,
-            "/Jobs",
+            "/Jobs/Request",
             RequesterSid,
             OperatorGroupSid);
         var form = new Dictionary<string, string>
@@ -127,7 +128,7 @@ public sealed class PortalWebFlowTests
         var response = await SendAsAsync(
             client,
             HttpMethod.Post,
-            "/Jobs",
+            "/Jobs/Request",
             RequesterSid,
             OperatorGroupSid,
             form);
@@ -173,7 +174,7 @@ public sealed class PortalWebFlowTests
         var get = await SendAsAsync(
             client,
             HttpMethod.Get,
-            "/Jobs",
+            "/Jobs/Request",
             RequesterSid,
             OperatorGroupSid);
         var form = new Dictionary<string, string>
@@ -185,7 +186,7 @@ public sealed class PortalWebFlowTests
         var response = await SendAsAsync(
             client,
             HttpMethod.Post,
-            "/Jobs",
+            "/Jobs/Request",
             RequesterSid,
             OperatorGroupSid,
             form);
@@ -301,6 +302,68 @@ public sealed class PortalWebFlowTests
                 HttpMethod.Get,
                 "/AccessDenied",
                 RequesterSid)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/Jobs")]
+    public async Task JobListsShowOnlyJobsTheUserMayView(string path)
+    {
+        using var factory = new PortalWebApplicationFactory();
+        using var client = factory.CreateClient();
+        var ownJob = factory.State.Job.Id.Value.ToString("D");
+        var otherJob = factory.State.OtherReport.JobId.Value.ToString("D");
+        async Task<string> GetAsync(string userSid, string? groupSid = null)
+        {
+            var response = await SendAsAsync(client, HttpMethod.Get, path, userSid, groupSid);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return await response.Content.ReadAsStringAsync();
+        }
+
+        var requester = await GetAsync(RequesterSid);
+        var operatorOnly = await GetAsync(OtherUserSid, OperatorGroupSid);
+        var reader = await GetAsync(OtherUserSid, ReportReaderGroupSid);
+
+        Assert.Contains(ownJob, requester, StringComparison.Ordinal);
+        Assert.DoesNotContain(otherJob, requester, StringComparison.Ordinal);
+        Assert.DoesNotContain(ownJob, operatorOnly, StringComparison.Ordinal);
+        Assert.DoesNotContain(otherJob, operatorOnly, StringComparison.Ordinal);
+        Assert.Contains(ownJob, reader, StringComparison.Ordinal);
+        Assert.Contains(otherJob, reader, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("/Jobs?Status=Unknown")]
+    [InlineData("/Jobs?PageNumber=0")]
+    public async Task JobListRejectsInvalidFilters(string path)
+    {
+        using var factory = new PortalWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await SendAsAsync(client, HttpMethod.Get, path, RequesterSid)).StatusCode);
+    }
+
+    [Fact]
+    public async Task WorkerHealthRequiresAPortalGroupAndReportsHeartbeatState()
+    {
+        using var factory = new PortalWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var denied = await SendAsAsync(client, HttpMethod.Get, "/Workers", RequesterSid);
+        var ungroupedDashboard = await SendAsAsync(client, HttpMethod.Get, "/", RequesterSid);
+        var offline = await SendAsAsync(client, HttpMethod.Get, "/Workers", RequesterSid, OperatorGroupSid);
+        factory.State.InventoryWorker.RecordHeartbeat(
+            new DateTimeOffset(2026, 8, 1, 12, 59, 0, TimeSpan.Zero));
+        var online = await SendAsAsync(client, HttpMethod.Get, "/Workers", RequesterSid, OperatorGroupSid);
+        var dashboard = await SendAsAsync(client, HttpMethod.Get, "/", RequesterSid, OperatorGroupSid);
+
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.DoesNotContain("Workers online", await ungroupedDashboard.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Contains("<td>Offline</td>", await offline.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Contains("<td>Online</td>", await online.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Contains("1 of 1", await dashboard.Content.ReadAsStringAsync(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -758,6 +821,7 @@ public sealed class PortalWebFlowTests
 
                 services.RemoveAll<IJobRepository>();
                 services.RemoveAll<IJobAuthorizationResourceReader>();
+                services.RemoveAll<IPortalOverviewReader>();
                 services.RemoveAll<IScriptDefinitionRepository>();
                 services.RemoveAll<IJobReportRepository>();
                 services.RemoveAll<IWorkerNodeRepository>();
@@ -771,6 +835,7 @@ public sealed class PortalWebFlowTests
                 services.AddSingleton<IAuthenticatedPrincipalMapper, PortalPrincipalMapper>();
                 services.AddScoped<IJobRepository, PortalJobRepository>();
                 services.AddScoped<IJobAuthorizationResourceReader, PortalJobAuthorizationResourceReader>();
+                services.AddScoped<IPortalOverviewReader, PortalOverviewReader>();
                 services.AddScoped<IScriptDefinitionRepository, PortalScriptRepository>();
                 services.AddScoped<IJobReportRepository, PortalReportRepository>();
                 services.AddScoped<IWorkerNodeRepository, PortalWorkerRepository>();
@@ -1070,13 +1135,13 @@ public sealed class PortalWebFlowTests
         var get = await SendAsAsync(
             client,
             HttpMethod.Get,
-            "/Jobs",
+            "/Jobs/Request",
             RequesterSid,
             OperatorGroupSid);
         var response = await SendAsAsync(
             client,
             HttpMethod.Post,
-            "/Jobs",
+            "/Jobs/Request",
             RequesterSid,
             OperatorGroupSid,
             new Dictionary<string, string>
@@ -1136,6 +1201,59 @@ public sealed class PortalWebFlowTests
 
             return Task.FromResult<IReadOnlyList<JobAuthorizationResourceResponse>>(resources);
         }
+    }
+
+    private sealed class PortalOverviewReader(PortalState state) : IPortalOverviewReader
+    {
+        public Task<IReadOnlyList<JobSummaryResponse>> ListJobsAsync(
+            UserIdentity? requester,
+            JobStatus? status,
+            int skip,
+            int maximumCount,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<JobSummaryResponse>>(Jobs(requester).ToArray());
+
+        public Task<IReadOnlyDictionary<JobStatus, int>> CountJobsAsync(
+            UserIdentity? requester,
+            DateTimeOffset finishedSinceUtc,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<JobStatus, int>>(
+                Jobs(requester).CountBy(job => Enum.Parse<JobStatus>(job.Status)).ToDictionary());
+
+        public Task<IReadOnlyList<WorkerSummaryResponse>> ListWorkersAsync(
+            int maximumCount,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<WorkerSummaryResponse>>(
+            [
+                new(
+                    state.InventoryWorker.Id.Value,
+                    state.InventoryWorker.Name,
+                    state.InventoryWorker.IsEnabled,
+                    state.InventoryWorker.RegisteredUtc,
+                    state.InventoryWorker.LastHeartbeatUtc,
+                    new Dictionary<string, string>()),
+            ]);
+
+        private IEnumerable<JobSummaryResponse> Jobs(UserIdentity? requester) =>
+            new[]
+            {
+                Summary(state.Job.Id, state.Job.Status, state.Job.RequestedBy),
+                Summary(state.OtherReport.JobId, JobStatus.Completed, state.OtherRequester),
+            }.Where(job => requester is null || job.RequestedBy == requester.Value);
+
+        private JobSummaryResponse Summary(JobId id, JobStatus status, UserIdentity requester) =>
+            new(
+                id.Value,
+                state.Script.Id.Value,
+                state.Job.ScriptVersionId.Value,
+                state.Script.DisplayName,
+                nameof(ExecutionPhase.DryRun),
+                status.ToString(),
+                requester.Value,
+                state.Job.CreatedUtc,
+                state.Job.UpdatedUtc,
+                null,
+                null);
     }
 
     private sealed class PortalReportRepository(PortalState state) : IJobReportRepository

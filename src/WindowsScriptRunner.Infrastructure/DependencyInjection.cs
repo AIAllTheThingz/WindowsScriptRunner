@@ -54,6 +54,7 @@ public static class DependencyInjection
         services.AddScoped<IJobRepository>(provider => provider.GetRequiredService<SqlJobRepository>());
         services.AddScoped<IJobAuthorizationResourceReader>(provider =>
             provider.GetRequiredService<SqlJobRepository>());
+        services.AddScoped<IPortalOverviewReader, SqlPortalOverviewReader>();
         services.AddScoped<IScriptDefinitionRepository, SqlScriptDefinitionRepository>();
         services.AddScoped<IWorkerNodeRepository, SqlWorkerNodeRepository>();
         services.AddScoped<ICredentialReferenceRepository, SqlCredentialReferenceRepository>();

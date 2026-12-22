@@ -27,18 +27,22 @@ body {
   background: #172033;
 }
 
-.hero {
-  padding: 3rem;
-  border-radius: 1rem;
-  background: linear-gradient(135deg, #172033, #29496f);
-  color: #fff;
+.stat-tile {
+  height: 100%;
+  padding: 1rem 1.25rem;
+  border: 1px solid #dce2ea;
+  border-radius: .75rem;
+  background: #fff;
 }
 
-.eyebrow {
-  color: #7ed6c4;
-  font-weight: 700;
-  letter-spacing: .12em;
-  text-transform: uppercase;
+.stat-tile dt {
+  font-weight: 400;
+}
+
+.stat-tile dd {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 600;
 }
 
 .scaffold-card {

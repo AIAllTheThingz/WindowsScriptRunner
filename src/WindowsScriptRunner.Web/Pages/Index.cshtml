@@ -4,13 +4,29 @@
     ViewData["Title"] = "Dashboard";
 }
 
-<section class="hero">
-    <p class="eyebrow">Phase 2 contracts</p>
-    <h1>Windows Script Runner</h1>
-    <p class="lead">A foundation for controlled Windows automation, with web and worker processes kept deliberately separate.</p>
-</section>
+<h1>Dashboard</h1>
+<p>@(Model.ShowsAllJobs ? "Jobs from every requester." : "Jobs you requested.")</p>
 
-<section class="scaffold-card" aria-labelledby="dashboard-status">
-    <h2 id="dashboard-status">Dashboard</h2>
-    <p>The operational dashboard is intentionally deferred. No job, worker, script, or audit statistics are available in this phase.</p>
-</section>
+<dl class="row row-cols-2 row-cols-lg-3 g-3">
+    @foreach (var (label, count) in Model.JobCounts)
+    {
+        <div class="col"><div class="stat-tile"><dt>@label</dt><dd>@count</dd></div></div>
+    }
+    @if (Model.Workers is var (online, enabled))
+    {
+        <div class="col">
+            <div class="stat-tile"><dt><a asp-page="/Workers">Workers online</a></dt><dd>@online of @enabled</dd></div>
+        </div>
+    }
+</dl>
+
+<h2>Recent jobs</h2>
+@if (Model.RecentJobs.Count == 0)
+{
+    <p>No jobs to show.</p>
+}
+else
+{
+    <partial name="_JobTable" model="Model.RecentJobs" />
+    <p><a asp-page="/Jobs">All jobs</a></p>
+}

@@ -3,6 +3,7 @@
 @inject IAuthorizationService AuthorizationService
 @{
     var canReviewApprovals = (await AuthorizationService.AuthorizeAsync(User, AuthorizationPolicies.Approver)).Succeeded;
+    var canViewWorkers = (await AuthorizationService.AuthorizeAsync(User, AuthorizationPolicies.WorkerReader)).Succeeded;
     var canAdminister = (await AuthorizationService.AuthorizeAsync(User, AuthorizationPolicies.Administrator)).Succeeded;
 }
 <!DOCTYPE html>
@@ -29,6 +30,10 @@
                     <ul class="navbar-nav ms-auto">
                         <li class="nav-item"><a class="nav-link" asp-page="/Index">Dashboard</a></li>
                         <li class="nav-item"><a class="nav-link" asp-page="/Jobs">Jobs</a></li>
+                        @if (canViewWorkers)
+                        {
+                            <li class="nav-item"><a class="nav-link" asp-page="/Workers">Workers</a></li>
+                        }
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <li class="nav-item"><a class="nav-link" asp-page="/Reports/LocalHostInventory/Index">Reports</a></li>

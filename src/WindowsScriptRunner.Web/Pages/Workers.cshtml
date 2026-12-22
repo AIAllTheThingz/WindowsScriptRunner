@@ -1,10 +1,47 @@
 @page
+@model WindowsScriptRunner.Web.Pages.WorkersModel
 @{
     ViewData["Title"] = "Workers";
 }
 
 <h1>Workers</h1>
-<div class="scaffold-card">
-    <p>This page will show registered worker processes and operational health.</p>
-    <p>Implementation is intentionally deferred to a later phase.</p>
-</div>
+@if (Model.Workers.Count == 0)
+{
+    <p>No Worker has registered yet. A Worker registers itself the first time it starts.</p>
+}
+else
+{
+    <p>An offline Worker has stopped sending heartbeats. Check its service on the host.</p>
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Last heartbeat (UTC)</th>
+                    <th scope="col">Registered (UTC)</th>
+                    <th scope="col">Capabilities</th>
+                    <th scope="col">Worker ID</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var (worker, status) in Model.Workers)
+            {
+                <tr>
+                    <td>@worker.Name</td>
+                    <td>@status</td>
+                    <td>@PortalOverview.FormatUtc(worker.LastHeartbeatUtc)</td>
+                    <td>@PortalOverview.FormatUtc(worker.RegisteredUtc)</td>
+                    <td>
+                        @foreach (var capability in worker.Capabilities.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+                        {
+                            <div>@capability.Key: @capability.Value</div>
+                        }
+                    </td>
+                    <td>@worker.Id</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

@@ -54,6 +54,7 @@ public sealed class DependencyInjectionTests
             firstContext,
             firstScope.ServiceProvider.GetRequiredService<WindowsScriptRunnerDbContext>());
         Assert.NotNull(firstScope.ServiceProvider.GetRequiredService<IJobRepository>());
+        Assert.NotNull(firstScope.ServiceProvider.GetRequiredService<IPortalOverviewReader>());
         Assert.NotNull(firstScope.ServiceProvider.GetRequiredService<IScriptDefinitionRepository>());
         Assert.NotNull(firstScope.ServiceProvider.GetRequiredService<IWorkerNodeRepository>());
         Assert.NotNull(firstScope.ServiceProvider.GetRequiredService<ICredentialReferenceRepository>());

@@ -8,6 +8,7 @@ Phase 8 authorization is based on authenticated Windows token SIDs and configure
 |---|---|
 | Fallback / `WindowsScriptRunner.Authenticated` | Authenticated Negotiate principal |
 | `WindowsScriptRunner.JobOperator` | Operator or Administrator |
+| `WindowsScriptRunner.WorkerReader` | Operator, ReportReader, Approver, or Administrator |
 | `WindowsScriptRunner.ReportReader` | ReportReader, Approver, or Administrator |
 | `WindowsScriptRunner.Approver` | Approver or Administrator |
 | `WindowsScriptRunner.Administrator` | Administrator |
@@ -34,8 +35,11 @@ The review and decision requirements deliberately do not treat a group as eviden
 | `GET /AccessDenied` | Authenticated; returns 403 guidance. |
 | `GET /Administration` | Administrator policy; no administrative mutation is exposed. |
 | `GET /Jobs/Details/{jobId:guid}` | Authenticated plus View job resource requirement. |
-| `GET /Jobs` | `WindowsScriptRunner.JobOperator`; presents the fixed Local Host Inventory request. |
-| `POST /Jobs` | `WindowsScriptRunner.JobOperator` and antiforgery; atomically queues the fixed local, parameterless, ReadOnly/DryRun request using the canonical authenticated actor. |
+| `GET /` | Authenticated; counts and lists only jobs the user may view. Worker counts require `WindowsScriptRunner.WorkerReader`. |
+| `GET /Workers` | `WindowsScriptRunner.WorkerReader`; lists at most 100 Workers with heartbeat state. |
+| `GET /Jobs` | Authenticated; pages through jobs under the View job rule: every job for ReportReader, Approver, or Administrator, otherwise only the user's own. |
+| `GET /Jobs/Request` | `WindowsScriptRunner.JobOperator`; presents the fixed Local Host Inventory request. |
+| `POST /Jobs/Request` | `WindowsScriptRunner.JobOperator` and antiforgery; atomically queues the fixed local, parameterless, ReadOnly/DryRun request using the canonical authenticated actor. |
 | `GET /Reports/LocalHostInventory` | Authenticated; lists at most 100 typed reports and filters each through View typed report. |
 | `GET /Reports/LocalHostInventory?JobId={jobId}` | Authenticated plus View typed report for that job. Unauthorized lookup is forbidden. |
 | `GET /Reports/LocalHostInventory/Details/{reportId:guid}` | Authenticated plus View typed report for the report's job. |

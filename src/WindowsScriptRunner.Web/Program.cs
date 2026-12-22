@@ -65,6 +65,10 @@ builder.Services.AddAuthorization(options =>
                 WindowsAuthorizationCapability.Administrator,
             })));
     options.AddPolicy(
+        AuthorizationPolicies.WorkerReader,
+        policy => policy.AddRequirements(new WindowsGroupMembershipRequirement(
+            Enum.GetValues<WindowsAuthorizationCapability>().ToHashSet())));
+    options.AddPolicy(
         AuthorizationPolicies.ReportReader,
         policy => policy.AddRequirements(new WindowsGroupMembershipRequirement(
             new HashSet<WindowsAuthorizationCapability>

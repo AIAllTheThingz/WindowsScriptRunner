@@ -5,11 +5,35 @@
 }
 
 <h1>Jobs</h1>
-<div class="scaffold-card">
-    <h2>Local Host Inventory</h2>
-    <p>Request the reviewed, parameterless inventory package for the approved Worker host. This request is ReadOnly and DryRun-only.</p>
-    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-    <form method="post">
-        <button class="btn btn-primary" type="submit">Request inventory</button>
-    </form>
-</div>
+@if (Model.CanRequest)
+{
+    <p><a class="btn btn-primary" asp-page="/Jobs/Request">Request inventory</a></p>
+}
+
+<form method="get" class="mb-3">
+    <label asp-for="Status"></label>
+    <select asp-for="Status" asp-items="Html.GetEnumSelectList<WindowsScriptRunner.Domain.JobStatus>()" class="form-select">
+        <option value="">All</option>
+    </select>
+    <button type="submit" class="btn btn-primary mt-2">Filter</button>
+</form>
+
+@if (Model.Jobs.Count == 0)
+{
+    <p>No jobs to show.</p>
+}
+else
+{
+    <partial name="_JobTable" model="Model.Jobs" />
+}
+
+<nav aria-label="Job pages">
+    @if (Model.PageNumber > 1)
+    {
+        <a asp-page="/Jobs" asp-route-Status="@Model.Status" asp-route-PageNumber="@(Model.PageNumber - 1)">Newer jobs</a>
+    }
+    @if (Model.HasNextPage)
+    {
+        <a asp-page="/Jobs" asp-route-Status="@Model.Status" asp-route-PageNumber="@(Model.PageNumber + 1)">Older jobs</a>
+    }
+</nav>
