@@ -250,3 +250,148 @@ function Invoke-DeploymentNativeCommand {
         throw "$FilePath failed with exit code $exitCode."
     }
 }
+
+function Resolve-DeploymentIdentitySid {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Account
+    )
+
+    # Windows derives these SIDs from the name, but resolves the name only once the service or pool exists.
+    if ($Account -match '\A(NT SERVICE|IIS AppPool)\\(.+)\z') {
+        $isService = $Matches[1] -eq 'NT SERVICE'
+        $name = if ($isService) { $Matches[2].ToUpperInvariant() } else { $Matches[2].ToLowerInvariant() }
+        $sha1 = [Security.Cryptography.SHA1]::Create()
+        try {
+            $hash = $sha1.ComputeHash([Text.Encoding]::Unicode.GetBytes($name))
+        }
+        finally {
+            $sha1.Dispose()
+        }
+        $parts = 0, 4, 8, 12, 16 | ForEach-Object { [BitConverter]::ToUInt32($hash, $_) }
+        $authority = if ($isService) { 80 } else { 82 }
+        return [Security.Principal.SecurityIdentifier]::new("S-1-5-$authority-$($parts -join '-')")
+    }
+
+    return ([Security.Principal.NTAccount]::new($Account)).Translate([Security.Principal.SecurityIdentifier])
+}
+
+function Assert-DeploymentItemTrusted {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path,
+
+        [Parameter(Mandatory)]
+        [string]$Description,
+
+        [switch]$RejectWrite
+    )
+
+    $sidType = [Security.Principal.SecurityIdentifier]
+    $trustedSids = @(
+        'S-1-5-18'
+        'S-1-5-32-544'
+        'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464' # TrustedInstaller
+        [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    )
+    $acl = Get-Acl -LiteralPath $Path
+    $owner = $acl.GetOwner($sidType).Value
+    if ($owner -notin $trustedSids) {
+        throw "$Description is not safe: '$Path' is owned by $owner, not an administrator. Review it, then publish again to a folder only administrators can change."
+    }
+
+    # The generic bits (GENERIC_ALL, GENERIC_WRITE) are not named in FileSystemRights.
+    $rejected = 0x50000000 -bor
+        [int][Security.AccessControl.FileSystemRights]'DeleteSubdirectoriesAndFiles, ChangePermissions, TakeOwnership'
+    if ([IO.Path]::GetPathRoot($Path) -ne $Path) {
+        $rejected = $rejected -bor [int][Security.AccessControl.FileSystemRights]::Delete
+    }
+    if ($RejectWrite) {
+        $rejected = $rejected -bor [int][Security.AccessControl.FileSystemRights]'WriteData, AppendData'
+    }
+    foreach ($rule in $acl.GetAccessRules($true, $true, $sidType)) {
+        if ($rule.AccessControlType -eq 'Allow' -and
+            ($rule.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) -eq 0 -and
+            $rule.IdentityReference.Value -notin $trustedSids -and
+            # App capability SIDs only narrow what the same user may already do.
+            $rule.IdentityReference.Value -notlike 'S-1-15-*' -and
+            ([int]$rule.FileSystemRights -band $rejected) -ne 0) {
+            throw "$Description is not safe: '$Path' can be changed by $($rule.IdentityReference.Value). Use a folder only administrators can change."
+        }
+    }
+}
+
+function Assert-DeploymentTreeTrusted {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path,
+
+        [Parameter(Mandatory)]
+        [string]$Description,
+
+        [switch]$Locked
+    )
+
+    $ancestor = [IO.Directory]::GetParent($Path.TrimEnd('\'))
+    while ($null -ne $ancestor) {
+        if ($ancestor.Exists) {
+            Assert-DeploymentItemTrusted $ancestor.FullName $Description
+        }
+        $ancestor = $ancestor.Parent
+    }
+    if (-not (Test-Path -LiteralPath $Path)) {
+        return
+    }
+
+    Assert-DeploymentItemTrusted $Path $Description -RejectWrite:$Locked
+    $directories = [Collections.Generic.Queue[string]]::new()
+    $directories.Enqueue($Path)
+    while ($directories.Count -gt 0) {
+        foreach ($item in Get-ChildItem -LiteralPath $directories.Dequeue() -Force) {
+            if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+                throw "$Description must not contain a reparse point: '$($item.FullName)'."
+            }
+            Assert-DeploymentItemTrusted $item.FullName $Description -RejectWrite:($Locked -or -not $item.PSIsContainer)
+            if ($item.PSIsContainer) {
+                $directories.Enqueue($item.FullName)
+            }
+        }
+    }
+}
+
+function Protect-DeploymentTree {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path,
+
+        [Parameter(Mandatory)]
+        [string]$Description,
+
+        [Parameter(Mandatory)]
+        [Security.Principal.SecurityIdentifier]$ReaderSid
+    )
+
+    Assert-DeploymentTreeTrusted $Path $Description
+
+    $administrators = [Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
+    $acl = [Security.AccessControl.DirectorySecurity]::new()
+    $acl.SetOwner($administrators)
+    $acl.SetAccessRuleProtection($true, $false)
+    foreach ($grant in @(
+            @([Security.Principal.SecurityIdentifier]::new('S-1-5-18'), 'FullControl'),
+            @($administrators, 'FullControl'),
+            @($ReaderSid, 'ReadAndExecute'))) {
+        $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
+                $grant[0], $grant[1], 'ContainerInherit, ObjectInherit', 'None', 'Allow'))
+    }
+    Set-Acl -LiteralPath $Path -AclObject $acl
+
+    if ($null -ne (Get-ChildItem -LiteralPath $Path -Force | Select-Object -First 1)) {
+        $children = Join-Path $Path '*'
+        # Check ownership again before resetting it, in case a file arrived before the root was locked.
+        Assert-DeploymentTreeTrusted $Path $Description
+        Invoke-DeploymentNativeCommand 'icacls.exe' @($children, '/setowner', '*S-1-5-32-544', '/T')
+        Invoke-DeploymentNativeCommand 'icacls.exe' @($children, '/reset', '/T')
+    }
+    Assert-DeploymentTreeTrusted $Path $Description -Locked
+}

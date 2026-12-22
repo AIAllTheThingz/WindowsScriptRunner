@@ -57,6 +57,8 @@ if ($null -ne $existingService -and -not $Upgrade) {
     throw "Service '$ServiceName' already exists. Re-run with -Upgrade after reviewing the target executable."
 }
 
+Assert-DeploymentTreeTrusted $resolvedPublishRoot 'PublishRoot'
+
 $quotedExecutable = '"{0}"' -f $workerExecutable
 $serviceAction = if ($null -eq $existingService) { 'Create' } else { 'Update' }
 $installed = $false
@@ -68,36 +70,35 @@ if ($PSCmdlet.ShouldProcess($ServiceName, "$serviceAction Windows Service using 
         Stop-Service -Name $ServiceName -Force
     }
 
-    if ($null -eq $existingService) {
-        Invoke-DeploymentNativeCommand 'sc.exe' @(
-            'create', $ServiceName,
-            "binPath= $quotedExecutable",
-            'start= auto',
-            "obj= $ServiceAccount",
-            'password= ""',
-            "DisplayName= $DisplayName"
-        )
+    Protect-DeploymentTree $resolvedPublishRoot 'PublishRoot' (Resolve-DeploymentIdentitySid $ServiceAccount)
+
+    # CIM instead of sc.exe: Windows PowerShell 5.1 cannot pass the quotes the executable path needs.
+    # No StartPassword: Windows requires a null password for virtual accounts and gMSAs.
+    $serviceSettings = @{
+        DisplayName = $DisplayName
+        PathName = $quotedExecutable
+        ServiceType = [byte]16
+        ErrorControl = [byte]1
+        StartMode = 'Automatic'
+        DesktopInteract = $false
+        StartName = $ServiceAccount
+    }
+    $serviceResult = if ($null -eq $existingService) {
+        Invoke-CimMethod -ClassName Win32_Service -MethodName Create -Arguments ($serviceSettings + @{ Name = $ServiceName })
     }
     else {
-        Invoke-DeploymentNativeCommand 'sc.exe' @(
-            'config', $ServiceName,
-            "binPath= $quotedExecutable",
-            'start= auto',
-            "obj= $ServiceAccount",
-            'password= ""',
-            "DisplayName= $DisplayName"
-        )
+        Invoke-CimMethod -InputObject $existingService -MethodName Change -Arguments $serviceSettings
+    }
+    if ($serviceResult.ReturnValue -ne 0) {
+        throw "$serviceAction of service '$ServiceName' failed with Win32_Service code $($serviceResult.ReturnValue)."
     }
 
     Invoke-DeploymentNativeCommand 'sc.exe' @('description', $ServiceName, $Description)
     Invoke-DeploymentNativeCommand 'sc.exe' @(
         'failure', $ServiceName,
-        'reset= 86400',
-        'actions= restart/60000/restart/60000/restart/60000'
+        'reset=', '86400',
+        'actions=', 'restart/60000/restart/60000/restart/60000'
     )
-
-    $serviceAcl = '{0}:(OI)(CI)(RX)' -f $ServiceAccount
-    Invoke-DeploymentNativeCommand 'icacls.exe' @($resolvedPublishRoot, '/grant', $serviceAcl, '/T', '/C')
 
     if ($Start) {
         Start-Service -Name $ServiceName

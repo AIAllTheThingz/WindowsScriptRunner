@@ -93,6 +93,8 @@ if ($null -eq $windowsAuthentication -or
     throw "IIS site '$SiteName' does not have Windows Authentication enabled."
 }
 
+Assert-DeploymentTreeTrusted $resolvedPublishRoot 'PublishRoot' -Locked
+
 if ($ProbeReadiness) {
     $uri = "https://$HostName`:$Port/health/ready"
     $response = Invoke-WebRequest `

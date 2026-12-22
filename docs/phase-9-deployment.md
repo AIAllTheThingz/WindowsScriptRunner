@@ -29,17 +29,25 @@ private identifiers in the protected change record.
 
 ## Release layout
 
-Publish the Web and Worker applications separately so each host receives only the files it needs:
+From an elevated session, publish the Web and Worker applications separately so each host receives
+only the files it needs:
 
 ```powershell
 dotnet publish .\src\WindowsScriptRunner.Web\WindowsScriptRunner.Web.csproj `
   --configuration Release --runtime win-x64 --self-contained false `
-  --output C:\ProgramData\WindowsScriptRunner\releases\<version>\web
+  --output "C:\Program Files\WindowsScriptRunner\releases\<version>\web"
 
 dotnet publish .\src\WindowsScriptRunner.Worker\WindowsScriptRunner.Worker.csproj `
   --configuration Release --runtime win-x64 --self-contained false `
-  --output C:\ProgramData\WindowsScriptRunner\releases\<version>\worker
+  --output "C:\Program Files\WindowsScriptRunner\releases\<version>\worker"
 ```
+
+Do not publish to `C:\ProgramData`: ordinary users can add files to new folders there. The installers
+stop if a published file, or a folder above it, is owned or can be replaced by anyone other than
+administrators. They then limit the publish and artifact roots to SYSTEM and Administrators (full
+control) and the service or application-pool identity (read and execute), and give ownership to
+Administrators. Put the Worker's `PowerShellExecution:WorkingRoot` outside these roots, because the
+service can no longer write there. The verifiers repeat the check, so run them elevated.
 
 The release must contain `web.config` for IIS and `WindowsScriptRunner.Worker.exe` for the Worker
 service. Do not copy production connection strings, Windows group SIDs, certificate private keys,

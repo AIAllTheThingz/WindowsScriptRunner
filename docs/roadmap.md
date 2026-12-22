@@ -12,8 +12,8 @@ reports. Development proceeds in this order, one pull request per change:
 
 | Step | Outcome | Status |
 | --- | --- | --- |
-| 1 | Accepted one-command test environment with an opt-in end-to-end inventory job; Pester in CI | In review |
-| 2 | Installers that lock down their directories and are covered by tests | Planned |
+| 1 | Accepted one-command test environment with an opt-in end-to-end inventory job; Pester in CI | Complete |
+| 2 | Installers that lock down their directories and are covered by tests | In review |
 | 3 | Portal job list, Workers page, and dashboard | Planned |
 | 4 | Server inventory and patch-level report against remote servers | Planned; design approval, including credential handling, comes before code |
 

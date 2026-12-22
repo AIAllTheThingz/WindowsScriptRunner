@@ -50,8 +50,22 @@ if ((Test-Path -LiteralPath $destinationArtifact) -and -not $Upgrade) {
     throw "Installed artifact already exists. Re-run with -Upgrade after reviewing the published hash."
 }
 
+# The whole InstallRoot is locked down, so it must not be a folder anything else uses.
+if (Test-Path -LiteralPath $resolvedInstallRoot) {
+    $foreignItem = Get-ChildItem -LiteralPath $resolvedInstallRoot -Force |
+        Where-Object Name -ne 'automation' |
+        Select-Object -First 1
+    if ($null -ne $foreignItem) {
+        throw "InstallRoot must be used only for reviewed artifacts; it also contains '$($foreignItem.Name)'."
+    }
+}
+Assert-DeploymentTreeTrusted $resolvedInstallRoot 'InstallRoot'
+
 $installed = $false
 if ($PSCmdlet.ShouldProcess($destinationArtifact, 'Install reviewed PowerShell artifact')) {
+    New-Item -ItemType Directory -Path $resolvedInstallRoot -Force | Out-Null
+    $readerSid = Resolve-DeploymentIdentitySid $ServiceAccount
+    Protect-DeploymentTree $resolvedInstallRoot 'InstallRoot' $readerSid
     $destinationDirectory = Split-Path -Parent $destinationArtifact
     New-Item -ItemType Directory -Path $destinationDirectory -Force | Out-Null
     $destinationArtifact = Resolve-DeploymentAbsolutePath $destinationArtifact 'Installed artifact destination'
@@ -73,8 +87,8 @@ if ($PSCmdlet.ShouldProcess($destinationArtifact, 'Install reviewed PowerShell a
         }
     }
 
-    $artifactAcl = '{0}:(OI)(CI)(RX)' -f $ServiceAccount
-    Invoke-DeploymentNativeCommand 'icacls.exe' @($resolvedInstallRoot, '/grant', $artifactAcl, '/T', '/C')
+    # Give the new file to Administrators, so another administrator can upgrade it later.
+    Protect-DeploymentTree $resolvedInstallRoot 'InstallRoot' $readerSid
     $destinationArtifact = Resolve-DeploymentAbsolutePath $destinationArtifact 'Installed artifact destination'
     $installedSha256 = (Get-FileHash -LiteralPath $destinationArtifact -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($installedSha256 -ne $expectedSha256) {
