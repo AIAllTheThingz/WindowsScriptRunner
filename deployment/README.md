@@ -12,7 +12,12 @@ the first production-hardening seam:
 - `powershell/Install-ReviewedAutomationArtifact.ps1` verifies the compile-pinned SHA-256 before
   atomically installing the reviewed inventory artifact into a locked-down, dedicated folder.
 
-All mutating scripts support `-WhatIf`, require an `ExpectedMachineGuid`, and report whether work was
+Before using them, prepare each server with
+[`PSScripts/Install-ServerPrerequisites.ps1`](../PSScripts/Install-ServerPrerequisites.ps1), which
+installs what is missing for its role: domain controller, portal, IIS, SQL Server, command and control
+(the Worker), or general. It has not been run on a real server yet.
+
+All scripts in this folder that change something support `-WhatIf`, require an `ExpectedMachineGuid`, and report whether work was
 `Applied`, `WhatIf`, or `Declined`. IIS tooling requires native 64-bit Windows PowerShell 5.1 and
 preflights IIS modules and the ASP.NET Core 10 runtime. The scripts require absolute local paths, avoid accepting database
 passwords or application secrets, and do not enable application startup migrations. Production
