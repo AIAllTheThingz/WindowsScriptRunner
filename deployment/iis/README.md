@@ -7,13 +7,15 @@ Phase 9 has added an explicit HTTPS IIS install and verification script. A produ
 `WindowsScriptRunner.Web` is buildable and publishable. The repository now provides:
 
 - `Install-WindowsScriptRunnerWeb.ps1`, which requires a published `web.config`, an existing LocalMachine certificate thumbprint, an HTTPS host name, and an elevated session; and
-- `Verify-WindowsScriptRunnerWeb.ps1`, which checks site, application-pool, certificate thumbprint and validity, SNI binding, Windows authentication, and optional readiness state with a bounded `ReadinessTimeoutSeconds`.
+- `Verify-WindowsScriptRunnerWeb.ps1`, which checks site, application-pool, certificate thumbprint and validity, SNI binding, Windows authentication, publish-folder permissions, and optional readiness state with a bounded `ReadinessTimeoutSeconds`.
 
 The installer requires `ExpectedMachineGuid`; both commands must run in native 64-bit Windows PowerShell 5.1
 with `WebAdministration`. Preflight verifies the ASP.NET Core module, Windows Authentication module,
 and installed ASP.NET Core 10 runtime. Installation enables IIS Windows Authentication; operators
 must explicitly verify the application's intended anonymous health responses and protected route
 responses after deployment.
+
+The installer locks down the publish folder so that only administrators can change it. This has not been exercised against a real IIS site.
 
 The production rollout still requires:
 

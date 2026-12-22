@@ -249,6 +249,7 @@ Describe 'IIS deployment guards' {
 
         Mock Get-DeploymentCertificate { [pscustomobject]@{} }
         Mock Import-Module {}
+        Mock Assert-DeploymentTreeTrusted {}
         Mock Assert-IisDeploymentEnvironment {}
         Mock Get-Website {
             [pscustomobject]@{
@@ -330,6 +331,7 @@ Describe 'IIS deployment guards' {
 
         Mock Get-DeploymentCertificate { [pscustomobject]@{} }
         Mock Import-Module {}
+        Mock Assert-DeploymentTreeTrusted {}
         Mock Assert-IisDeploymentEnvironment {}
         Mock Get-Website {
             [pscustomobject]@{
@@ -429,6 +431,7 @@ Describe 'IIS deployment guards' {
 Describe 'Artifact installation guard' {
     BeforeAll {
         $repositoryRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+        . (Join-Path $repositoryRoot 'deployment\common\DeploymentAssertions.ps1')
         $script:artifactInstallerPath = Join-Path $repositoryRoot 'deployment\powershell\Install-ReviewedAutomationArtifact.ps1'
         $script:sourceArtifactPath = Join-Path $repositoryRoot 'src\WindowsScriptRunner.Automation\Artifacts\windows.local-host-inventory\1.0.0\Collect-LocalHostInventory.ps1'
         $script:relativeArtifactPath = 'automation\windows.local-host-inventory\1.0.0\Collect-LocalHostInventory.ps1'
@@ -446,6 +449,7 @@ Describe 'Artifact installation guard' {
     }
 
     It 'returns WhatIf without installing an artifact' {
+        Mock Assert-DeploymentTreeTrusted {}
         $publishRoot = Join-Path $TestDrive 'artifact-publish'
         $installRoot = Join-Path $TestDrive 'artifact-install'
         New-TestArtifactPublishRoot $publishRoot

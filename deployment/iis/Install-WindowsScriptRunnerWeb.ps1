@@ -87,9 +87,13 @@ if ($appPoolExists) {
     }
 }
 
+Assert-DeploymentTreeTrusted $resolvedPublishRoot 'PublishRoot'
+
 $configured = $false
 $verified = $false
 if ($PSCmdlet.ShouldProcess($SiteName, "Configure IIS HTTPS site on port $Port")) {
+    Protect-DeploymentTree $resolvedPublishRoot 'PublishRoot' (Resolve-DeploymentIdentitySid "IIS AppPool\$AppPoolName")
+
     if (-not $appPoolExists) {
         New-WebAppPool -Name $AppPoolName | Out-Null
     }
@@ -160,8 +164,6 @@ if ($PSCmdlet.ShouldProcess($SiteName, "Configure IIS HTTPS site on port $Port")
         -Name enabled `
         -Value $true
 
-    $webAcl = 'IIS AppPool\{0}:(OI)(CI)(RX)' -f $AppPoolName
-    Invoke-DeploymentNativeCommand 'icacls.exe' @($resolvedPublishRoot, '/grant', $webAcl, '/T', '/C')
     Start-WebAppPool -Name $AppPoolName
     Start-Website -Name $SiteName
 

@@ -40,6 +40,8 @@ if ($RequireRunning -and $service.State -ne 'Running') {
     throw "Service '$ServiceName' is not running; current state is '$($service.State)'."
 }
 
+Assert-DeploymentTreeTrusted $resolvedPublishRoot 'PublishRoot' -Locked
+
 [pscustomobject]@{
     ServiceName = $service.Name
     State = $service.State
