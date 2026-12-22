@@ -44,7 +44,7 @@ The Worker queue and the reviewed inventory package are off by default, so no jo
 .\Setup-TestEnvironment.ps1 -EnableInventory
 ```
 
-This registers the reviewed Local Host Inventory package, enables Worker queue processing, and binds portal requests to this Worker. Open the portal's **Jobs** page and choose **Request inventory**. The job details page opens, and the typed report appears under **Reports** within a few seconds. The job reads only this computer, as your own account.
+This registers the reviewed Local Host Inventory package, enables Worker queue processing, and binds portal requests to this Worker. Open the portal's **Jobs** page, choose **Request inventory**, and confirm on the next page. The job details page opens, and the typed report appears under **Reports** within a few seconds. The job reads only this computer, as your own account.
 
 The choice is saved for later runs. Turn it off with `-EnableInventory:$false`; completed jobs and reports are kept.
 

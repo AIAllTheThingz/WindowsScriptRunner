@@ -1,0 +1,28 @@
+@model IReadOnlyList<WindowsScriptRunner.Contracts.Jobs.JobSummaryResponse>
+<div class="table-responsive">
+    <table class="table">
+        <thead>
+            <tr>
+                <th scope="col">Created (UTC)</th>
+                <th scope="col">Script</th>
+                <th scope="col">Status</th>
+                <th scope="col">Updated (UTC)</th>
+                <th scope="col">Requester</th>
+                <th scope="col">Job</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var job in Model)
+        {
+            <tr>
+                <td>@PortalOverview.FormatUtc(job.CreatedUtc)</td>
+                <td>@job.ScriptDisplayName</td>
+                <td>@job.Status</td>
+                <td>@PortalOverview.FormatUtc(job.UpdatedUtc)</td>
+                <td>@job.RequestedBy</td>
+                <td><a asp-page="/Jobs/Details" asp-route-jobId="@job.Id">@job.Id</a></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

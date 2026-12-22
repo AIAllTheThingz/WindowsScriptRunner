@@ -1,31 +1,56 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using WindowsScriptRunner.Application.Exceptions;
-using WindowsScriptRunner.Application.Jobs;
+using WindowsScriptRunner.Application.Abstractions;
+using WindowsScriptRunner.Contracts.Jobs;
+using WindowsScriptRunner.Domain;
 using WindowsScriptRunner.Web.Security;
 
 namespace WindowsScriptRunner.Web.Pages;
 
-[Authorize(Policy = AuthorizationPolicies.JobOperator)]
-public sealed class JobsModel(RequestLocalHostInventoryHandler requestHandler) : PageModel
+[Authorize]
+public sealed class JobsModel(
+    IPortalOverviewReader overviewReader,
+    IAuthorizationService authorizationService,
+    ICurrentUser currentUser) : PageModel
 {
-    public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
+    private const int PageSize = 50;
+
+    [BindProperty(SupportsGet = true)]
+    public JobStatus? Status { get; set; }
+
+    [BindProperty(SupportsGet = true)]
+    [Range(1, 100_000)]
+    public int PageNumber { get; set; } = 1;
+
+    public bool CanRequest { get; private set; }
+    public bool HasNextPage { get; private set; }
+    public IReadOnlyList<JobSummaryResponse> Jobs { get; private set; } = [];
+
+    public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {
+        if (!ModelState.IsValid)
+        {
+            return BadRequest();
+        }
+
         try
         {
-            var jobId = await requestHandler.HandleAsync(
-                new RequestLocalHostInventoryCommand(),
+            CanRequest = (await authorizationService.AuthorizeAsync(User, AuthorizationPolicies.JobOperator)).Succeeded;
+            var jobs = await overviewReader.ListJobsAsync(
+                await authorizationService.GetVisibleRequesterAsync(User, currentUser),
+                Status,
+                (PageNumber - 1) * PageSize,
+                PageSize + 1,
                 cancellationToken);
-            return RedirectToPage("/Jobs/Details", new { jobId = jobId.Value });
-        }
-        catch (ApplicationConflictException)
-        {
-            Response.StatusCode = StatusCodes.Status409Conflict;
-            ModelState.AddModelError(
-                string.Empty,
-                "Local Host Inventory is unavailable. Contact an administrator before trying again.");
+            HasNextPage = jobs.Count > PageSize;
+            Jobs = jobs.Take(PageSize).ToArray();
             return Page();
+        }
+        catch (AuthenticationMappingException)
+        {
+            return Forbid();
         }
     }
 }

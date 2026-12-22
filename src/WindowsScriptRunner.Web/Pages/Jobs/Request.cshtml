@@ -1,0 +1,15 @@
+@page
+@model WindowsScriptRunner.Web.Pages.Jobs.RequestModel
+@{
+    ViewData["Title"] = "Request inventory";
+}
+
+<h1>Request inventory</h1>
+<div class="scaffold-card">
+    <h2>Local Host Inventory</h2>
+    <p>Request the reviewed, parameterless inventory package for the approved Worker host. This request is ReadOnly and DryRun-only.</p>
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <form method="post">
+        <button class="btn btn-primary" type="submit">Request inventory</button>
+    </form>
+</div>

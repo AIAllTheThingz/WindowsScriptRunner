@@ -7,6 +7,7 @@ public static class AuthorizationPolicies
 {
     public const string Authenticated = "WindowsScriptRunner.Authenticated";
     public const string JobOperator = "WindowsScriptRunner.JobOperator";
+    public const string WorkerReader = "WindowsScriptRunner.WorkerReader";
     public const string ReportReader = "WindowsScriptRunner.ReportReader";
     public const string Approver = "WindowsScriptRunner.Approver";
     public const string Administrator = "WindowsScriptRunner.Administrator";

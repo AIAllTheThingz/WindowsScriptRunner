@@ -1,5 +1,6 @@
 using WindowsScriptRunner.Application.Queue;
 using WindowsScriptRunner.Contracts.Jobs;
+using WindowsScriptRunner.Contracts.Workers;
 using WindowsScriptRunner.Domain;
 using WindowsScriptRunner.Domain.Auditing;
 using WindowsScriptRunner.Domain.Credentials;
@@ -47,6 +48,24 @@ public interface IJobAuthorizationResourceReader
 {
     Task<IReadOnlyList<JobAuthorizationResourceResponse>> ListAsync(
         IReadOnlyCollection<JobId> jobIds,
+        CancellationToken cancellationToken);
+}
+
+/// <summary>Bounded, read-only lists for the portal. A null requester means every requester's jobs.</summary>
+public interface IPortalOverviewReader
+{
+    Task<IReadOnlyList<JobSummaryResponse>> ListJobsAsync(
+        UserIdentity? requester,
+        JobStatus? status,
+        int skip,
+        int maximumCount,
+        CancellationToken cancellationToken);
+    Task<IReadOnlyDictionary<JobStatus, int>> CountJobsAsync(
+        UserIdentity? requester,
+        DateTimeOffset finishedSinceUtc,
+        CancellationToken cancellationToken);
+    Task<IReadOnlyList<WorkerSummaryResponse>> ListWorkersAsync(
+        int maximumCount,
         CancellationToken cancellationToken);
 }
 

@@ -13,7 +13,11 @@ Protected portal pages include:
 - `/Account/SignOut` and `/AccessDenied` safe session/denial guidance;
 - `/Administration` under the Administrator policy, with no administrative mutation;
 - `/Jobs/Details/{jobId:guid}` after job resource authorization;
-- `/Jobs` for an antiforgery-protected `WindowsScriptRunner.JobOperator` request of the fixed local,
+- `/` dashboard with job counts, Worker counts, and recent jobs, limited to what the user may view;
+- `/Jobs` for the paged job list, filtered by status, under the View job rule;
+- `/Workers` under the WorkerReader policy, with heartbeat state judged by `Worker:WorkerStaleAfterSeconds`
+  (default 90; set it in Web too if the Worker uses another value);
+- `/Jobs/Request` for an antiforgery-protected `WindowsScriptRunner.JobOperator` request of the fixed local,
   parameterless, ReadOnly/DryRun Local Host Inventory package; the canonical authenticated actor is
   supplied by `ICurrentUser` and the request queues the eligible local Worker atomically;
 - `/Reports/LocalHostInventory` and `/Reports/LocalHostInventory/Details/{reportId:guid}` for safe typed inventory list, lookup, and detail; and
