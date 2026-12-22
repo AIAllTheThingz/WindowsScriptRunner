@@ -6,7 +6,32 @@ Validation ran on 2026-09-07 UTC for the one-command test setup change. The fina
 
 User-reported evidence from `C:\WindowsScriptRunner` records successful startup at **2026-09-07T14:01:27Z**, a rendered portal at `https://localhost:7127`, and heartbeat `2026-09-07T14:01:27.0770173Z`. This was not an agent-run verification. Rerun/data preservation, stop/restart, failure recovery, and adoption checks remain outstanding; no commit is claimed. The separately supplied Desktop `test-release.log`, last modified September 6, reports 687 passed and 55 failed (54 SQL tests requiring missing LocalDB and one `HandlerExceptionIsObservedAndSafelyReleasesUnstartedLease` timeout); this older log is not evidence of a current regression.
 
-## Final repository checks
+## Live acceptance, 21 December 2026
+
+Run on Windows 11 Pro 10.0.26200 with PowerShell 7.7.1, .NET SDK 10.0.302, a local default SQL Server instance and a non-elevated session, against a new `WindowsScriptRunner_Test` database. The operator approved the certificate prompt. This closes the checks listed as outstanding below; the older sections are kept as history.
+
+| Check | Result |
+| --- | --- |
+| Trusted HTTPS start | Passed after the certificate fix below. An anonymous portal request returned 401 and `/health/ready` returned 200. |
+| Rerun | Passed after the permission fix below. A healthy environment reported `ALREADY RUNNING` with `Changed=false`. |
+| Restart and data | Passed. Jobs, reports, audit events, Worker identity and the inventory choice were unchanged. |
+| Stop | Passed. No managed process or listener remained; a second stop changed nothing. |
+| Failed startup | Passed. With the port held by another socket, Web exited, both processes were cleaned up, the saved configuration stayed selected and the next start succeeded. |
+| Crashed Worker | Passed. The next start replaced both processes. |
+| Existing database adoption | Refused without consent; passed with `-AdoptExistingDatabase` after the Worker identity fix below, with all data kept. |
+| Inventory job off (default) | Passed. The portal returned 409 and wrote no job. |
+| Inventory job on | Passed. Requests from the portal's Jobs page completed with one `worker:<guid>` target and one typed report each, in about 10 seconds. |
+
+Defects found and fixed:
+
+- **Rerun without elevation failed.** Setup rewrote the permissions of its existing state directory, which needs `SeSecurityPrivilege`. It now verifies an existing directory and sets permissions only when creating one.
+- **Certificate selection broke when an old localhost certificate had lost its private key.** `dotnet dev-certs https --check` then always reports no valid certificate, and Kestrel served an untrusted one. Setup now checks the certificate Kestrel will load, and Kestrel loads only a trusted one.
+- **Adoption created a second Worker with an existing name**, so the Worker exited. Setup now reuses the identity this computer already registered.
+- **A Worker heartbeat between reading and saving made job requests and lease claims fail with a conflict.** The save now rechecks whether the Worker is still enabled instead of comparing its row version.
+
+Repository checks on the same change: Release build with zero warnings, **773 .NET tests** passed with zero failures or skips, 29 setup and 19 deployment Pester tests passed, and format and the EF pending-model check were clean. PSScriptAnalyzer reported nothing on the setup script, and five "assigned but never used" warnings on its test file, which are false positives for variables set in Pester `BeforeAll` blocks.
+
+## Final repository checks (September)
 
 With session-local user-profile .NET SDK **10.0.302**, all six requested commands passed against the frozen application changes: tool restore, restore, Release build, Release tests, format verification, and the pending-model check. Build reported zero warnings/errors; **742 tests passed, zero failed, zero skipped**. EF reported no changes since the last migration.
 
@@ -72,13 +97,15 @@ SQL inspection confirmed that the dedicated database had **not been created**. T
 
 Real negative preflight checks also passed: an unreachable local SQL port, nonexistent group, existing user identity supplied as a group, and a temporary occupied loopback port each produced a specific rejection. The temporary listener was closed and SQL confirmed that the proposed database remained absent.
 
-## Outstanding verification
+## Outstanding verification at the September checkpoint
+
+All of these were completed in the December run above.
 
 - Dedicated database: first run, rerun, preserved data and Worker identity, stop/restart, and no duplicate managed applications.
 - Live readiness: Web database readiness and subsequent Worker heartbeat advancement.
 - Failure paths after persisted setup: failed startup, partial-state recovery, and safe existing-database adoption.
 
-These acceptance checks are outstanding; passing baseline tests or WhatIf does not prove them.
+Passing baseline tests or WhatIf did not prove them.
 
 At the September validation checkpoint these changes remained local. Resume with the one-command setup in an interactive Windows session, approve the development-certificate trust dialog, and complete the outstanding live checks before acceptance.
 

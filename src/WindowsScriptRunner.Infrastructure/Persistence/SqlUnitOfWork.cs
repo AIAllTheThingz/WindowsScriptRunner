@@ -103,16 +103,21 @@ public sealed class SqlUnitOfWork(
         var workerDependencies = dbContext.ChangeTracker
             .Entries<WorkerNodeEntity>()
             .Where(entry => entry.State == EntityState.Unchanged)
-            .Select(entry => (entry.Entity.Id, RowVersion: entry.Entity.RowVersion.ToArray()))
+            .Select(entry => (entry.Entity.Id, entry.Entity.IsEnabled))
             .ToArray();
         foreach (var dependency in workerDependencies)
         {
-            var currentRowVersion = await dbContext.WorkerNodes
+            // Every heartbeat changes the row version, but only moves liveness forward.
+            var isEnabled = await dbContext.WorkerNodes
                 .AsNoTracking()
                 .Where(entity => entity.Id == dependency.Id)
-                .Select(entity => entity.RowVersion)
+                .Select(entity => (bool?)entity.IsEnabled)
                 .SingleOrDefaultAsync(cancellationToken);
-            EnsureUnchanged(currentRowVersion, dependency.RowVersion, "worker node");
+            if (isEnabled != dependency.IsEnabled)
+            {
+                throw new ApplicationConflictException(
+                    "The validated worker node changed before the operation could be committed.");
+            }
         }
 
         var credentialDependencies = dbContext.ChangeTracker

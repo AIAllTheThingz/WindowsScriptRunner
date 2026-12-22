@@ -24,6 +24,10 @@
     Local HTTPS port for the portal. Defaults to 7127 or the saved value.
 .PARAMETER ReadinessTimeoutSeconds
     Maximum time to wait for Web database readiness and a progressing Worker heartbeat.
+.PARAMETER EnableInventory
+    Opts in to the reviewed Local Host Inventory job: registers the package, enables Worker
+    queue processing, and binds portal requests to this Worker. The choice is saved; use
+    -EnableInventory:$false to turn it off again.
 .PARAMETER AdoptExistingDatabase
     Explicitly adopts an existing, compatible database that this setup does not manage.
 .EXAMPLE
@@ -35,13 +39,18 @@
 
     Stops only Web and Worker processes that match this setup's saved identity records.
 .EXAMPLE
+    .\Setup-TestEnvironment.ps1 -EnableInventory
+
+    Also enables the inventory job, which can then be requested from the portal's Jobs page.
+.EXAMPLE
     .\Setup-TestEnvironment.ps1 -WhatIf
 
     Performs discovery and validation, then reports the proposed state-changing operation.
 .NOTES
     Requires Windows, PowerShell 7.4+, the SDK from global.json, sqlcmd, and local SQL
     access through Windows integrated authentication. The reviewed automation package and
-    Worker queue processing remain disabled. This script does not configure production.
+    Worker queue processing stay disabled unless -EnableInventory is used. This script does
+    not configure production.
 #>
 
 [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Medium')]
@@ -63,6 +72,8 @@ param(
 
     [ValidateRange(15, 600)]
     [int]$ReadinessTimeoutSeconds = 90,
+
+    [switch]$EnableInventory,
 
     [switch]$AdoptExistingDatabase
 )
@@ -925,13 +936,13 @@ function Initialize-StateDirectory {
     [CmdletBinding(SupportsShouldProcess)]
     param([Parameter(Mandatory)][string]$LiteralPath)
 
-    if (-not (Test-Path -LiteralPath $LiteralPath -PathType Container)) {
-        if ($PSCmdlet.ShouldProcess($LiteralPath, 'Create test-environment state directory')) {
-            [void](New-Item -ItemType Directory -Path $LiteralPath)
-        }
+    if (Test-Path -LiteralPath $LiteralPath -PathType Container) {
+        Assert-StateDirectorySecurity $LiteralPath
+        return
     }
 
-    if ($PSCmdlet.ShouldProcess($LiteralPath, 'Restrict state directory to the current user and SYSTEM')) {
+    if ($PSCmdlet.ShouldProcess($LiteralPath, 'Create state directory restricted to the current user and SYSTEM')) {
+        [void](New-Item -ItemType Directory -Path $LiteralPath)
         $currentSid = [Security.Principal.WindowsIdentity]::GetCurrent().User
         $systemSid = [Security.Principal.SecurityIdentifier]::new(
             [Security.Principal.WellKnownSidType]::LocalSystemSid, $null)
@@ -952,6 +963,77 @@ function Initialize-StateDirectory {
     }
 }
 
+function Test-DevelopmentCertificate {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Certificate,
+        [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$TrustedThumbprint
+    )
+
+    # Mirrors Kestrel's store lookup. 'dev-certs --check' fails outright when any old certificate lost its key.
+    $now = [datetime]::Now
+    $selected = $Certificate |
+        Where-Object {
+            $_.Subject -eq 'CN=localhost' -and $_.HasPrivateKey -and $_.NotBefore -le $now -and
+            $_.NotAfter -gt $now -and $_.Thumbprint -in $TrustedThumbprint
+        } |
+        Sort-Object NotAfter -Descending |
+        Select-Object -First 1
+    if ($null -eq $selected) {
+        return $false
+    }
+    try {
+        return $null -ne [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($selected)
+    }
+    catch {
+        return $false
+    }
+}
+
+function Test-TrustedDevelopmentCertificate {
+    return Test-DevelopmentCertificate -Certificate @(Get-ChildItem Cert:\CurrentUser\My) `
+        -TrustedThumbprint @(Get-ChildItem Cert:\CurrentUser\Root | ForEach-Object Thumbprint)
+}
+
+function Get-TestEnvironmentConfiguration {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$ConnectionString,
+        [Parameter(Mandatory)][string]$AdministratorGroupSid,
+        [Parameter(Mandatory)][guid]$WorkerNodeId,
+        [Parameter(Mandatory)][string]$WorkerName,
+        [Parameter(Mandatory)][string]$ScriptRoot,
+        [Parameter(Mandatory)][string]$WorkingRoot,
+        [Parameter(Mandatory)][bool]$InventoryEnabled
+    )
+
+    $configuration = [ordered]@{
+        ConnectionStrings = [ordered]@{ WindowsScriptRunner = $ConnectionString }
+        # A store lookup loads only trusted certificates; Kestrel's default can pick an untrusted one.
+        Kestrel = [ordered]@{
+            Certificates = [ordered]@{ Default = [ordered]@{ Subject = 'localhost'; Store = 'My'; Location = 'CurrentUser' } }
+        }
+        WindowsAuthorization = [ordered]@{
+            OperatorGroupSids = @(); ReportReaderGroupSids = @(); ApproverGroupSids = @()
+            AdministratorGroupSids = @($AdministratorGroupSid)
+        }
+        Automation = [ordered]@{
+            LocalHostInventory = [ordered]@{ Enabled = $InventoryEnabled; RegisterOnStartup = $InventoryEnabled }
+        }
+        Worker = [ordered]@{
+            NodeId = $WorkerNodeId.ToString('D'); Name = $WorkerName
+            HeartbeatIntervalSeconds = 5; WorkerStaleAfterSeconds = 20
+            QueueProcessingEnabled = $InventoryEnabled; AllowEphemeralNodeId = $false
+        }
+    }
+    if ($InventoryEnabled) {
+        $configuration.Automation.LocalHostInventory.ApprovedWorkerNodeId = $WorkerNodeId.ToString('D')
+        $configuration.PowerShellExecution = [ordered]@{ AllowedScriptRoot = $ScriptRoot; WorkingRoot = $WorkingRoot }
+    }
+    return $configuration
+}
+
 function Invoke-TestEnvironmentSetup {
     [CmdletBinding(SupportsShouldProcess)]
     param(
@@ -962,6 +1044,7 @@ function Invoke-TestEnvironmentSetup {
         [string]$RequestedAdministratorGroup,
         [int]$RequestedWebPort = 7127,
         [int]$TimeoutSeconds = 90,
+        [switch]$RequestedInventory,
         [switch]$AllowDatabaseAdoption
     )
 
@@ -1079,6 +1162,9 @@ function Invoke-TestEnvironmentSetup {
             if ($answer) { $answer } else { 'BUILTIN\Administrators' }
         }
         $group = Resolve-WindowsGroup $groupName
+        if ($group.Sid -notin [Security.Principal.WindowsIdentity]::GetCurrent().Groups.Value) {
+            Write-Warning "The portal will deny this Windows session because '$($group.Name)' is not active in it. Windows removes Administrators from non-elevated sessions; use an elevated browser or -AdministratorGroup with another group you belong to."
+        }
         $port = if ($InvocationParameters.ContainsKey('WebPort')) { $RequestedWebPort }
         elseif ($null -ne $state -and (Get-ObjectProperty $state 'WebPort')) { [int](Get-ObjectProperty $state 'WebPort') }
         else { $RequestedWebPort }
@@ -1131,23 +1217,22 @@ function Invoke-TestEnvironmentSetup {
         }
 
         $connectionString = "Server=$sqlServerName;Database=$database;Integrated Security=true;Encrypt=false;TrustServerCertificate=false;Application Name=WindowsScriptRunnerTestSetup"
+        $workerName = "$([Environment]::MachineName) Test Worker"
         $savedNodeId = if ($stateMatchesDatabase) { Get-ObjectProperty $state 'WorkerNodeId' }
         elseif ($ownershipMatches) { Get-ObjectProperty $ownership 'WorkerNodeId' }
+        elseif ($databaseInspection.AppliedMigrations.Count -gt 0) {
+            # Worker names are unique, so an adopted database keeps the ID this computer already registered.
+            Invoke-SqlCommand $sqlcmd $sqlServerName $database "SET NOCOUNT ON; SELECT [Id] FROM [wsr].[WorkerNodes] WHERE [Name]=N'$($workerName.Replace("'", "''"))';"
+        }
         else { $null }
         $nodeId = if ($savedNodeId) { [guid]$savedNodeId } else { [guid]::NewGuid() }
-        $configuration = [ordered]@{
-            ConnectionStrings = [ordered]@{ WindowsScriptRunner = $connectionString }
-            WindowsAuthorization = [ordered]@{
-                OperatorGroupSids = @(); ReportReaderGroupSids = @(); ApproverGroupSids = @()
-                AdministratorGroupSids = @($group.Sid)
-            }
-            Automation = [ordered]@{ LocalHostInventory = [ordered]@{ Enabled = $false; RegisterOnStartup = $false } }
-            Worker = [ordered]@{
-                NodeId = $nodeId.ToString('D'); Name = "$([Environment]::MachineName) Test Worker"
-                HeartbeatIntervalSeconds = 5; WorkerStaleAfterSeconds = 20
-                QueueProcessingEnabled = $false; AllowEphemeralNodeId = $false
-            }
-        }
+        $inventoryEnabled = if ($InvocationParameters.ContainsKey('EnableInventory')) { [bool]$RequestedInventory }
+        else { [bool](Get-ObjectProperty $state 'InventoryEnabled') }
+        $configuration = Get-TestEnvironmentConfiguration -ConnectionString $connectionString `
+            -AdministratorGroupSid $group.Sid -WorkerNodeId $nodeId -WorkerName $workerName -InventoryEnabled $inventoryEnabled `
+            -ScriptRoot (Join-Path $repositoryRoot 'src\WindowsScriptRunner.Worker\bin\Release\net10.0\automation') `
+            -WorkingRoot (Join-Path $stateRoot 'Work')
+        Write-Information "Inventory job: $(if ($inventoryEnabled) { "enabled; request it at $portalUrl/Jobs" } else { 'disabled; use -EnableInventory to turn it on' })" -InformationAction Continue
         $newConfigurationJson = $configuration | ConvertTo-Json -Depth 12
         $configurationKey = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
                 [Text.Encoding]::UTF8.GetBytes($newConfigurationJson))).Substring(0, 24)
@@ -1193,8 +1278,7 @@ function Invoke-TestEnvironmentSetup {
         if ('20260731165153_AddTrustedDryRunApprovalEvidence' -in $pendingMigrations) {
             Write-Warning 'The pending trusted dry-run evidence migration cancels legacy Execute jobs and deletes their active leases as part of the application migration.'
         }
-        $null = @(& $dotnet dev-certs https --check --trust 2>&1)
-        $certificateTrusted = $LASTEXITCODE -eq 0
+        $certificateTrusted = Test-TrustedDevelopmentCertificate
         $target = "$sqlServerName/$database; HTTPS localhost:$port"
         $operation = 'create and trust a development HTTPS certificate as needed, build applications, create or explicitly adopt and migrate the test database, save per-user configuration, and start Web and Worker'
         if (-not $PSCmdlet.ShouldProcess($target, $operation)) {
@@ -1212,6 +1296,9 @@ function Invoke-TestEnvironmentSetup {
             & $dotnet dev-certs https --trust
             if ($LASTEXITCODE -ne 0) {
                 throw "Creating and trusting the ASP.NET Core development HTTPS certificate failed with exit code $LASTEXITCODE."
+            }
+            if (-not (Test-TrustedDevelopmentCertificate)) {
+                throw 'No usable trusted localhost certificate is available. Accept the Windows certificate prompt when rerunning setup.'
             }
         }
 
@@ -1302,9 +1389,7 @@ function Invoke-TestEnvironmentSetup {
             Write-AtomicJson $runtimeStatePath $pendingRuntime -Confirm:$false
             $previousHeartbeat = Invoke-SqlCommand $sqlcmd $sqlServerName $database "SET NOCOUNT ON; SELECT COALESCE(CONVERT(nvarchar(40), [LastHeartbeatUtc], 127), '') FROM [wsr].[WorkerNodes] WHERE [Id]='$($nodeId.ToString('D'))';"
             $workerRecord = Start-ManagedApplication 'Worker' $dotnet $workerDll $workerRoot $configurationPath @(
-                $commonArguments + "--contentRoot=$workerRoot" + '--environment=Development' + "--Worker:NodeId=$($nodeId.ToString('D'))" +
-                '--Worker:QueueProcessingEnabled=false' + '--Automation:LocalHostInventory:Enabled=false' +
-                '--Automation:LocalHostInventory:RegisterOnStartup=false'
+                $commonArguments + "--contentRoot=$workerRoot" + '--environment=Development' + "--Worker:NodeId=$($nodeId.ToString('D'))"
             ) $logDirectory -Confirm:$false
             $pendingRuntime.Processes.Worker = $workerRecord
             Write-AtomicJson $runtimeStatePath $pendingRuntime -Confirm:$false
@@ -1317,6 +1402,7 @@ function Invoke-TestEnvironmentSetup {
                 DatabaseName = $database; DatabaseId = $afterMigration.DatabaseId; AdministratorGroup = $group.Name
                 AdministratorGroupSid = $group.Sid; WorkerNodeId = $nodeId.ToString('D')
                 WebPort = $port; ConfigurationPath = $configurationPath; Logs = $logDirectory
+                InventoryEnabled = $inventoryEnabled
                 Processes = @{ Web = $webRecord; Worker = $workerRecord }
                 UpdatedUtc = [datetime]::UtcNow.ToString('o')
             }
@@ -1411,6 +1497,7 @@ if ($MyInvocation.InvocationName -ne '.') {
     Invoke-TestEnvironmentSetup -InvocationParameters $PSBoundParameters -RequestedAction $Action `
         -RequestedSqlServer $SqlServer -RequestedDatabaseName $DatabaseName `
         -RequestedAdministratorGroup $AdministratorGroup -RequestedWebPort $WebPort `
-        -TimeoutSeconds $ReadinessTimeoutSeconds -AllowDatabaseAdoption:$AdoptExistingDatabase `
+        -TimeoutSeconds $ReadinessTimeoutSeconds -RequestedInventory:$EnableInventory `
+        -AllowDatabaseAdoption:$AdoptExistingDatabase `
         -WhatIf:$WhatIfPreference
 }

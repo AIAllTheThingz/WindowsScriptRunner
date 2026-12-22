@@ -40,7 +40,7 @@ $env:ConnectionStrings__WindowsScriptRunner = '<connection string supplied exter
 
 ## Runtime behavior
 
-One scoped `WindowsScriptRunnerDbContext` is shared by the repositories, `SqlAuditWriter`, and `SqlUnitOfWork`. Repositories load tracked aggregates with cancellation support and stage graph changes without saving. When an operation uses unchanged aggregate roots as validation dependencies, the unit of work rowversion-revalidates them and commits aggregate and audit changes together with one `SaveChangesAsync` call inside a serializable transaction. Other commits retain the normal `SaveChangesAsync` transaction. Validation dependencies are protected without unchanged writes or rowversion churn.
+One scoped `WindowsScriptRunnerDbContext` is shared by the repositories, `SqlAuditWriter`, and `SqlUnitOfWork`. Repositories load tracked aggregates with cancellation support and stage graph changes without saving. When an operation uses unchanged aggregate roots as validation dependencies, the unit of work rowversion-revalidates them (or, for worker nodes, rechecks the enabled state, because heartbeats change the rowversion) and commits aggregate and audit changes together with one `SaveChangesAsync` call inside a serializable transaction. Other commits retain the normal `SaveChangesAsync` transaction. Validation dependencies are protected without unchanged writes or rowversion churn.
 
 The reviewed local-host inventory completion stages the typed report, job lifecycle change, lease deletion, and audit event in the same unit of work. Report persistence has no update path. Query reconstruction requires one consistent typed detail row and fails closed on missing, duplicate, or mismatched data. Raw PowerShell stdout and stderr are never stored.
 

@@ -1,18 +1,37 @@
 # Windows Script Runner roadmap
 
 This is the single source of truth for project status and execution order. It was reconciled on
-2026-09-07 against the reviewed Phase 9B baseline at `fe45ee5` (PR #16), with implementation in PR #17.
+2026-09-07 against the reviewed Phase 9B baseline at `fe45ee5` (PR #16), with implementation in PR #17,
+and its direction was reset on 2026-12-21.
+
+## Direction
+
+Windows Script Runner is growing into a tool for one operations team and about 800 Windows servers. It
+will hold a server inventory, run reviewed work against remote targets, and produce patch-level
+reports. Development proceeds in this order, one pull request per change:
+
+| Step | Outcome | Status |
+| --- | --- | --- |
+| 1 | Accepted one-command test environment with an opt-in end-to-end inventory job; Pester in CI | In review |
+| 2 | Installers that lock down their directories and are covered by tests | Planned |
+| 3 | Portal job list, Workers page, and dashboard | Planned |
+| 4 | Server inventory and patch-level report against remote servers | Planned; design approval, including credential handling, comes before code |
+
+This work does not wait for Phases 9B–11. Those phases still gate every production deployment, and
+each production release must validate the capabilities it contains.
 
 ## Product boundary
 
 Windows Script Runner currently supports one reviewed, hash-pinned, local-only, parameterless,
-ReadOnly/DryRun automation package: `windows.local-host-inventory` version `1.0.0`. The roadmap does
-not broaden that boundary until the existing capability is operationally proven.
+ReadOnly/DryRun automation package: `windows.local-host-inventory` version `1.0.0`. Step 4 above
+broadens that boundary to remote, read-only collection once its design is approved. Until then, no
+remote target or credential capability exists.
 
 Status meanings:
 
 - **Complete** — merged and validated for the implemented scope.
-- **Next** — the only milestone ready to begin.
+- **In review** — implemented and waiting for its pull request to merge.
+- **Planned** — agreed scope that has not started.
 - **Blocked** — waits for the preceding milestone or an unmet external prerequisite.
 - **Unscheduled** — a possible future capability, not a commitment.
 
@@ -49,7 +68,8 @@ claimed.
 approval recorded in the [deployment runbook](phase-9-deployment.md).**
 
 Use the existing [deployment runbook](phase-9-deployment.md) and deployment scripts against an
-approved representative environment. Do not add product capability during this phase.
+approved representative environment. Validate one fixed release; product development continues
+separately.
 
 Required work:
 
@@ -126,9 +146,8 @@ These items are deliberately outside Phases 9–11:
 
 1. Additional reviewed local ReadOnly packages.
 2. Package lifecycle and discovery beyond the compiled allowlist.
-3. Additional typed report families.
-4. Remote targets and credential retrieval/injection.
-5. Side-effecting automation.
+3. Typed report families beyond the patch-level report.
+4. Side-effecting automation, including installing patches.
 
 Each item requires its own scoped design, threat analysis, authorization model, failure and recovery
 behavior, tests, and approval before it can enter the execution roadmap. Arbitrary script upload or

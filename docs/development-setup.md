@@ -13,13 +13,13 @@ Install these prerequisites first:
 - Git and a .NET SDK compatible with `global.json`: **10.0.302 or a later 10.0.3xx patch**, including 10.0.303. The `latestPatch` policy does not accept 10.0.400 alone. Setup searches PATH, `%USERPROFILE%\.dotnet`, and the system .NET installation; it does not install an SDK or change machine-wide environment variables.
 - SQL Server running locally. The default `localhost` selects the default **MSSQLSERVER** instance. LocalDB and remote SQL hosts are not supported.
 - Microsoft's `sqlcmd.exe` on PATH.
-- An existing local or domain Windows group approved for portal administration. Your browser's Windows identity must belong to that group to access administrator pages.
+- An existing local or domain Windows group approved for portal administration. Your browser's Windows identity must belong to that group to access administrator pages. Windows removes `BUILTIN\Administrators` from non-elevated sessions, so a normal browser window is denied with that default; choose another group you belong to, or use an elevated browser. Setup warns when the chosen group is not active in your session.
 - An integrated SQL login with `CREATE ANY DATABASE` for a new database, or `db_owner`/database `CONTROL` for an existing database, plus permission to read its database identity metadata. Setup checks these permissions before modifying the database.
 - A free local HTTPS port, default **7127**. Internet/package-feed access may be needed to restore repository tools and build dependencies.
 
 First run prompts for a test database name and an existing Windows administrator group. Enter accepts the offered `WindowsScriptRunner_Test` and `BUILTIN\Administrators` defaults. Setup resolves and validates the group SID; there is no SID copying, account creation, or authentication bypass.
 
-Setup prints pending migrations, builds Web and Worker, creates the selected database if necessary, applies migrations, and starts both applications in the background. If a trusted ASP.NET Core development HTTPS certificate is missing, **Windows may display a certificate-trust confirmation dialog**. Approve that local development certificate to continue; certificate verification is not bypassed. The application readiness wait starts after prerequisite/build/migration work and defaults to 90 seconds.
+Setup prints pending migrations, builds Web and Worker, creates the selected database if necessary, applies migrations, and starts both applications in the background. If a trusted ASP.NET Core development HTTPS certificate is missing, **Windows may display a certificate-trust confirmation dialog**. Approve that local development certificate to continue; certificate verification is not bypassed. Kestrel is configured to load a trusted localhost certificate from your personal store, so older untrusted ones are ignored. The application readiness wait starts after prerequisite/build/migration work and defaults to 90 seconds.
 
 Successful output includes the portal URL, configuration and log locations, Worker identity, fresh heartbeat, and stop/restart commands. The default portal is [https://localhost:7127](https://localhost:7127). Web readiness checks SQL connectivity and pending migrations; setup also waits for Worker heartbeat advancement after registration. Use a Windows-authenticated browser for the portal; an anonymous health response is not proof of administrator access.
 
@@ -35,6 +35,20 @@ Run the same command again to reuse saved settings, database, Worker identity, a
 ```
 
 Stop preserves the database and configuration. A later default Start starts the saved environment again. Processes are matched using executable, actual DLL argument, creation time, and setup configuration marker; unrelated applications are not deliberately stopped.
+
+### Run the inventory job
+
+The Worker queue and the reviewed inventory package are off by default, so no job can run. Opt in with:
+
+```powershell
+.\Setup-TestEnvironment.ps1 -EnableInventory
+```
+
+This registers the reviewed Local Host Inventory package, enables Worker queue processing, and binds portal requests to this Worker. Open the portal's **Jobs** page and choose **Request inventory**. The job details page opens, and the typed report appears under **Reports** within a few seconds. The job reads only this computer, as your own account.
+
+The choice is saved for later runs. Turn it off with `-EnableInventory:$false`; completed jobs and reports are kept.
+
+### Other options
 
 Explicit parameters replace saved answers:
 
@@ -60,6 +74,7 @@ Machine state is stored outside Git under:
   appsettings.TestEnvironment.<hash>.json
   DatabaseOwnership\
   Logs\
+  Work\                                 (only with -EnableInventory)
 ```
 
 The state directory grants access to the current user and SYSTEM. Configuration is stored in separate generations; state is written atomically and selects the successful generation. Failed startup preserves previously selected settings, attempts to stop the new processes, and reports cleanup failures. Pending process records support recovery after an interrupted run. Database ownership is checked against database identity as well as its name. Databases and earlier successful configuration generations remain available; setup has no uninstall or data-reset operation.
@@ -68,7 +83,7 @@ Both hosts load the selected external JSON through the setup-provided `WindowsSc
 
 Web and Worker standard output/error logs are under `Logs`. If startup fails, inspect those files and the setup error, correct the prerequisite/configuration problem, and rerun the same script. A readiness timeout is not success. Invalid SQL settings, unresolved groups, or an occupied port stop setup; choose an available port or correct the supplied value. A rejected state-directory ACL or malformed state record must be investigated before trusting it; do not erase working database/configuration state to silence the check.
 
-Setup leaves `Persistence:ApplyMigrationsOnStartup=false`, reviewed package enablement/registration disabled, `Worker:QueueProcessingEnabled=false`, and a stable nonempty Worker identity. It does not configure IIS, Windows Services, firewall rules, Kerberos/SPNs, production certificates, or remote access. See [Windows authentication](windows-authentication.md), [authorization matrix](authorization-matrix.md), and [Worker queue](worker-queue.md) for application behavior.
+Setup leaves `Persistence:ApplyMigrationsOnStartup=false` and a stable nonempty Worker identity. Without `-EnableInventory`, reviewed package enablement/registration and `Worker:QueueProcessingEnabled` are also false. It does not configure IIS, Windows Services, firewall rules, Kerberos/SPNs, production certificates, or remote access. See [Windows authentication](windows-authentication.md), [authorization matrix](authorization-matrix.md), and [Worker queue](worker-queue.md) for application behavior.
 
 ## Validate the solution
 

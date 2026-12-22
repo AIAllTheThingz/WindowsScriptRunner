@@ -133,6 +133,16 @@ Describe 'Setup-TestEnvironment safety' {
         (Get-Content -Raw -LiteralPath $ConfigurationPath) | Should -Be $OriginalContent
     }
 
+    It 'reuses its restricted state directory and rejects one with inherited permissions' {
+        $StateDirectory = Join-Path $TestDrive 'state'
+        Initialize-StateDirectory $StateDirectory -Confirm:$false
+        # Reapplying the ACL needs SeSecurityPrivilege, which a non-elevated rerun does not have.
+        { Initialize-StateDirectory $StateDirectory -Confirm:$false } | Should -Not -Throw
+
+        $Inherited = (New-Item -ItemType Directory -Path (Join-Path $TestDrive 'inherited')).FullName
+        { Initialize-StateDirectory $Inherited -Confirm:$false } | Should -Throw '*inherits permissions*'
+    }
+
     It 'discovers migrations while WhatIf is active' {
         $RepositoryRoot = Split-Path -Parent $PSScriptRoot
         $PreviousWhatIfPreference = $WhatIfPreference
@@ -248,6 +258,72 @@ Describe 'Setup-TestEnvironment safety' {
         Should -Invoke Invoke-SqlCommand -Times 0 -Exactly
         Should -Invoke Write-AtomicJson -Times 0 -Exactly
         Should -Invoke Start-ManagedApplication -Times 0 -Exactly
+    }
+}
+
+Describe 'Inventory opt-in configuration' {
+    BeforeAll {
+        $Settings = @{
+            ConnectionString = 'Server=localhost;Database=Test;Integrated Security=true'
+            AdministratorGroupSid = 'S-1-5-32-544'
+            WorkerNodeId = 'a3a830f7-3e8d-4a1c-a7e5-b8998b413cfc'
+            WorkerName = 'Test Worker'
+            ScriptRoot = 'C:\worker\automation'
+            WorkingRoot = 'C:\state\Work'
+        }
+    }
+
+    It 'keeps the queue, package, and request binding off by default' {
+        $Configuration = Get-TestEnvironmentConfiguration @Settings -InventoryEnabled $false
+
+        $Configuration.Worker.QueueProcessingEnabled | Should -BeFalse
+        $Configuration.Automation.LocalHostInventory.Enabled | Should -BeFalse
+        $Configuration.Automation.LocalHostInventory.RegisterOnStartup | Should -BeFalse
+        $Configuration.Automation.LocalHostInventory.Contains('ApprovedWorkerNodeId') | Should -BeFalse
+        $Configuration.Contains('PowerShellExecution') | Should -BeFalse
+    }
+
+    It 'enables the job and binds portal requests to the same Worker when opted in' {
+        $Configuration = Get-TestEnvironmentConfiguration @Settings -InventoryEnabled $true
+
+        $Configuration.Worker.QueueProcessingEnabled | Should -BeTrue
+        $Configuration.Automation.LocalHostInventory.Enabled | Should -BeTrue
+        $Configuration.Automation.LocalHostInventory.RegisterOnStartup | Should -BeTrue
+        $Configuration.Automation.LocalHostInventory.ApprovedWorkerNodeId | Should -Be $Configuration.Worker.NodeId
+        $Configuration.PowerShellExecution.AllowedScriptRoot | Should -Be $Settings.ScriptRoot
+        $Configuration.PowerShellExecution.WorkingRoot | Should -Be $Settings.WorkingRoot
+    }
+}
+
+Describe 'Development certificate selection' {
+    BeforeAll {
+        # In-memory only; the Windows certificate stores are never changed.
+        function Get-LocalhostCertificate([int]$ValidDays) {
+            $Key = [Security.Cryptography.RSA]::Create(2048)
+            [Security.Cryptography.X509Certificates.CertificateRequest]::new(
+                'CN=localhost', $Key, [Security.Cryptography.HashAlgorithmName]::SHA256,
+                [Security.Cryptography.RSASignaturePadding]::Pkcs1
+            ).CreateSelfSigned([datetimeoffset]::Now.AddDays(-2), [datetimeoffset]::Now.AddDays($ValidDays))
+        }
+        $Usable = Get-LocalhostCertificate 30
+        $Newer = Get-LocalhostCertificate 60
+        $Expired = Get-LocalhostCertificate -1
+        $MissingKey = [pscustomobject]@{
+            Subject = 'CN=localhost'; HasPrivateKey = $true; Thumbprint = 'MISSINGKEY'
+            NotBefore = [datetime]::Now.AddDays(-1); NotAfter = [datetime]::Now.AddDays(10)
+        }
+    }
+
+    It 'accepts a trusted certificate beside untrusted and keyless ones' {
+        Test-DevelopmentCertificate -Certificate @($MissingKey, $Newer, $Usable) `
+            -TrustedThumbprint @($Usable.Thumbprint, 'MISSINGKEY') | Should -BeTrue
+    }
+
+    It 'rejects missing, untrusted, expired, and keyless certificates' {
+        Test-DevelopmentCertificate -Certificate @() -TrustedThumbprint @() | Should -BeFalse
+        Test-DevelopmentCertificate -Certificate @($Usable) -TrustedThumbprint @($Newer.Thumbprint) | Should -BeFalse
+        Test-DevelopmentCertificate -Certificate @($Expired) -TrustedThumbprint @($Expired.Thumbprint) | Should -BeFalse
+        Test-DevelopmentCertificate -Certificate @($MissingKey) -TrustedThumbprint @('MISSINGKEY') | Should -BeFalse
     }
 }
 
