@@ -13,7 +13,7 @@ Phase 8 authorization is based on authenticated Windows token SIDs and configure
 | `WindowsScriptRunner.Approver` | Approver or Administrator |
 | `WindowsScriptRunner.Administrator` | Administrator |
 
-Only static assets and the three health endpoints opt out of the fallback policy. `WindowsScriptRunner.Administrator` protects `/Administration`; Phase 8 exposes no administrative mutation from that page.
+Only static assets and the three health endpoints opt out of the fallback policy. `WindowsScriptRunner.Administrator` protects `/Administration` and the server list below it.
 
 ## Job resource requirements
 
@@ -33,7 +33,10 @@ The review and decision requirements deliberately do not treat a group as eviden
 |---|---|
 | `GET /Account/SignOut` | Authenticated; displays safe Windows-session sign-out guidance. |
 | `GET /AccessDenied` | Authenticated; returns 403 guidance. |
-| `GET /Administration` | Administrator policy; no administrative mutation is exposed. |
+| `GET /Administration` | Administrator policy; links to the server list. |
+| `GET /Administration/Servers` | Administrator policy; searches and pages through the server list. |
+| `GET` and `POST /Administration/Servers/Edit/{serverId:guid?}` | Administrator policy; POST adds or changes one server with antiforgery, an audit event, and a conflict when the server changed since it was opened. |
+| `GET` and `POST /Administration/Servers/Import` | Administrator policy; POST adds and changes up to 2,000 servers from a CSV file of at most 1 MB, all or nothing, with antiforgery and one audit event per change. |
 | `GET /Jobs/Details/{jobId:guid}` | Authenticated plus View job resource requirement. |
 | `GET /` | Authenticated; counts and lists only jobs the user may view. Worker counts require `WindowsScriptRunner.WorkerReader`. |
 | `GET /Workers` | `WindowsScriptRunner.WorkerReader`; lists at most 100 Workers with heartbeat state. |

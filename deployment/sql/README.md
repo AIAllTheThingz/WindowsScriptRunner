@@ -16,6 +16,7 @@ The current history includes:
 2. `AddWorkerQueueLeases`
 3. `AddDurableLocalHostInventoryReports`
 4. `AddTrustedDryRunApprovalEvidence`
+5. `AddServers`
 
 Production startup migration is disabled by default. The repository supports design-time migration commands and tests clean apply, upgrade, rollback, reapply, and pending-model detection. The rollout script still requires an operator-generated reviewed idempotent script, an approved backup path, Windows-integrated `sqlcmd`, a maintenance window, and an operator sign-off record.
 

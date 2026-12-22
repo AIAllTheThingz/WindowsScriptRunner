@@ -1,0 +1,45 @@
+@page
+@model WindowsScriptRunner.Web.Pages.Administration.Servers.ImportModel
+@{
+    ViewData["Title"] = "Import servers";
+    const int maximumErrors = 20;
+}
+
+<h1>Import servers</h1>
+<p>New servers are added and servers already in the list are updated. Servers missing from the file stay as they are.</p>
+<p>The first row must be the column names:</p>
+<pre>Name,Environment,Owner,Enabled
+web01.contoso.com,Production,Web team,TRUE</pre>
+
+@if (Model.Result is { Errors.Count: > 0 } failed)
+{
+    <div class="alert alert-danger" role="alert">
+        <p>Nothing was saved. Correct these problems and import the file again.</p>
+        <ul class="mb-0">
+        @foreach (var error in failed.Errors.Take(maximumErrors))
+        {
+            <li>@error</li>
+        }
+        @if (failed.Errors.Count > maximumErrors)
+        {
+            <li>And @(failed.Errors.Count - maximumErrors) more.</li>
+        }
+        </ul>
+    </div>
+}
+else if (Model.Result is { } saved)
+{
+    <div class="alert alert-success" role="status">
+        Import finished: @saved.Added added, @saved.Updated updated, @saved.Unchanged unchanged.
+    </div>
+}
+
+<form method="post" enctype="multipart/form-data">
+    <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+    <div class="mb-3">
+        <label for="file">CSV file</label>
+        <input id="file" name="file" type="file" accept=".csv" class="form-control" required />
+    </div>
+    <button type="submit" class="btn btn-primary">Import</button>
+    <a class="btn btn-outline-secondary" asp-page="/Administration/Servers/Index">Back to servers</a>
+</form>

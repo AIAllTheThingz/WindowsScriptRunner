@@ -1,0 +1,62 @@
+@page
+@model WindowsScriptRunner.Web.Pages.Administration.Servers.IndexModel
+@{
+    ViewData["Title"] = "Servers";
+}
+
+<h1>Servers</h1>
+<p>The Windows servers this team manages. Nothing connects to them yet.</p>
+<p>
+    <a class="btn btn-primary" asp-page="/Administration/Servers/Edit">Add server</a>
+    <a class="btn btn-outline-primary" asp-page="/Administration/Servers/Import">Import from CSV</a>
+</p>
+
+<form method="get" class="mb-3">
+    <label asp-for="Search">Name, environment or owner contains</label>
+    <input asp-for="Search" class="form-control" />
+    <button type="submit" class="btn btn-primary mt-2">Search</button>
+</form>
+
+@if (Model.Servers.Count == 0)
+{
+    <p>No servers to show.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Environment</th>
+                    <th scope="col">Owner</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Last changed (UTC)</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var server in Model.Servers)
+            {
+                <tr>
+                    <td><a asp-page="/Administration/Servers/Edit" asp-route-serverId="@server.Id">@server.Name</a></td>
+                    <td>@server.Environment</td>
+                    <td>@server.Owner</td>
+                    <td>@(server.IsEnabled ? "Enabled" : "Disabled")</td>
+                    <td>@PortalOverview.FormatUtc(server.UpdatedUtc)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}
+
+<nav aria-label="Server pages">
+    @if (Model.PageNumber > 1)
+    {
+        <a asp-page="/Administration/Servers/Index" asp-route-Search="@Model.Search" asp-route-PageNumber="@(Model.PageNumber - 1)">Previous servers</a>
+    }
+    @if (Model.HasNextPage)
+    {
+        <a asp-page="/Administration/Servers/Index" asp-route-Search="@Model.Search" asp-route-PageNumber="@(Model.PageNumber + 1)">Next servers</a>
+    }
+</nav>

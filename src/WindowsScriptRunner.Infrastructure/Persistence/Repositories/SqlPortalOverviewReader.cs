@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using WindowsScriptRunner.Application.Abstractions;
 using WindowsScriptRunner.Contracts.Jobs;
+using WindowsScriptRunner.Contracts.Servers;
 using WindowsScriptRunner.Contracts.Workers;
 using WindowsScriptRunner.Domain;
 using WindowsScriptRunner.Domain.ValueObjects;
@@ -104,6 +105,39 @@ public sealed class SqlPortalOverviewReader(
                 item.LastHeartbeatUtc,
                 item.Capabilities.ToDictionary(capability => capability.Name, capability => capability.Value)))
             .ToArray();
+    }
+
+    public async Task<IReadOnlyList<ServerSummaryResponse>> ListServersAsync(
+        string? search,
+        int skip,
+        int maximumCount,
+        CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(skip);
+        ValidateMaximumCount(maximumCount);
+        var servers = dbContext.Servers.AsNoTracking();
+        if (!string.IsNullOrEmpty(search))
+        {
+            servers = servers.Where(item =>
+                item.Name.Contains(search) ||
+                item.Environment.Contains(search) ||
+                item.Owner.Contains(search));
+        }
+
+        return await SqlExceptionTranslator.ExecuteAsync(
+            () => servers
+                .OrderBy(item => item.Name)
+                .Skip(skip)
+                .Take(maximumCount)
+                .Select(item => new ServerSummaryResponse(
+                    item.Id,
+                    item.Name,
+                    item.Environment,
+                    item.Owner,
+                    item.IsEnabled,
+                    item.UpdatedUtc))
+                .ToListAsync(cancellationToken),
+            logger);
     }
 
     private IQueryable<JobEntity> JobsFor(UserIdentity? requester)

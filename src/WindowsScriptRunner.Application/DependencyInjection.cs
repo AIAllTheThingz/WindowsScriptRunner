@@ -3,6 +3,7 @@ using WindowsScriptRunner.Application.Abstractions;
 using WindowsScriptRunner.Application.Jobs;
 using WindowsScriptRunner.Application.Queue;
 using WindowsScriptRunner.Application.Reports;
+using WindowsScriptRunner.Application.Servers;
 using WindowsScriptRunner.Application.Time;
 using WindowsScriptRunner.Application.Workers;
 
@@ -46,6 +47,9 @@ public static class DependencyInjection
         services.AddTransient<ApproveJobHandler>();
         services.AddTransient<RejectJobHandler>();
         services.AddTransient<GetApprovalReviewHandler>();
+        services.AddTransient<AddServerHandler>();
+        services.AddTransient<UpdateServerHandler>();
+        services.AddTransient<ImportServersHandler>();
         return services;
     }
 }
