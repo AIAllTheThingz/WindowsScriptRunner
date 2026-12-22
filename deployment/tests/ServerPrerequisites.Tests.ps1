@@ -28,6 +28,7 @@ Describe 'Install-ServerPrerequisites' {
         # Not named $state, because Get-NetTCPConnection has a State parameter. $script: inside a mock would mean the installer's scope, not this file's.
         $server = @{
             OS         = [pscustomobject]@{ ProductType = 3; BuildNumber = '20348'; Caption = 'Test OS' }
+            Web        = 'Running'
             Remoting   = $true
             Endpoint   = [pscustomobject]@{ Enabled = 'True'; Permission = 'BUILTIN\Administrators AccessAllowed' }
             Features   = @()
@@ -70,7 +71,8 @@ Describe 'Install-ServerPrerequisites' {
         }
         Mock Get-KdsRootKey { if ($server.RootKey) { 'key' } }
         Mock Add-KdsRootKey { $server.RootKey = $true }
-        Mock Restart-Service { }
+        Mock Restart-Service { $server.Web = 'Stopped' }
+        Mock Start-Service { $server.Web = 'Running' } -ParameterFilter { $Name -eq 'W3SVC' }
         Mock Get-Service { if ($server.SqlService) { 'service' } }
         Mock Get-ItemProperty { [pscustomobject]@{ MSSQLSERVER = 'MSSQL16.MSSQLSERVER' } } -ParameterFilter { "$Path" -like '*\Instance Names\SQL' }
         Mock Get-ItemProperty { [pscustomobject]@{ SQL_Engine_Core_Inst = $server.SqlState } } -ParameterFilter { "$Path" -like '*\MSSQL16.MSSQLSERVER\ConfigurationState' }
@@ -126,7 +128,7 @@ Describe 'Install-ServerPrerequisites' {
         $null = New-Item -ItemType Directory -Force "$env:ProgramFiles\dotnet\shared\Microsoft.AspNetCore.App\10.0.16"
         $result = & $installer $_ -WhatIf
         $result.Status | Select-Object -Unique | Should -Be 'Not installed'
-        foreach ($command in 'Enable-PSRemoting', 'Install-WindowsFeature', 'Add-KdsRootKey', 'Invoke-WebRequest', 'Start-Process', 'Restart-Service', 'New-NetFirewallRule') {
+        foreach ($command in 'Enable-PSRemoting', 'Install-WindowsFeature', 'Add-KdsRootKey', 'Invoke-WebRequest', 'Start-Process', 'Restart-Service', 'Start-Service', 'New-NetFirewallRule') {
             Should -Invoke $command -Times 0 -Exactly
         }
     }
@@ -184,6 +186,7 @@ Describe 'Install-ServerPrerequisites' {
         $null = & $installer Portal @quiet
         $server.Started.Count | Should -Be 2
         Should -Invoke Restart-Service -Times 1 -Exactly
+        $server.Web | Should -Be 'Running'
     }
 
     It 'does not run an installer with <Reason>' -ForEach @(

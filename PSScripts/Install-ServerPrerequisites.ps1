@@ -211,6 +211,7 @@ $steps = @(
                 }
                 # IIS sees the new runtime only after the activation service restarts.
                 Restart-Service -Name WAS -Force
+                Start-Service -Name W3SVC
             }
         }
     }
