@@ -377,7 +377,13 @@ public sealed class PortalWebFlowTests
         using var factory = new PortalWebApplicationFactory();
         using var client = factory.CreateClient();
         const string otherGroups = $"{OperatorGroupSid}|{ReportReaderGroupSid}|{ApproverGroupSid}";
-        var form = new Dictionary<string, string> { ["Name"] = "web01.contoso.com" };
+        var form = new Dictionary<string, string>
+        {
+            ["Name"] = "web01.contoso.com",
+            ["Environment"] = "Test",
+            ["Owner"] = "Web team",
+            ["IsEnabled"] = "true",
+        };
 
         var statuses = new List<HttpStatusCode>();
         foreach (var method in new[] { HttpMethod.Get, HttpMethod.Post })
@@ -396,6 +402,7 @@ public sealed class PortalWebFlowTests
             HttpStatusCode.BadRequest,
             (await SendAsAsync(client, HttpMethod.Post, path, RequesterSid, AdministratorGroupSid, form)).StatusCode);
         Assert.Equal(0, factory.State.CommitCount);
+        Assert.Empty(factory.State.Servers);
     }
 
     [Fact]
@@ -426,13 +433,13 @@ public sealed class PortalWebFlowTests
             return SendAsAsync(client, HttpMethod.Post, path, RequesterSid, AdministratorGroupSid, form);
         }
 
-        async Task<(HttpStatusCode Status, string Markup)> ImportAsync(byte[] csv)
+        async Task<(HttpStatusCode Status, string Markup)> ImportAsync(byte[] csv, string? antiforgery = null)
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, importPath)
             {
                 Content = new MultipartFormDataContent
                 {
-                    { new StringContent(token), "__RequestVerificationToken" },
+                    { new StringContent(antiforgery ?? token), "__RequestVerificationToken" },
                     { new ByteArrayContent(csv), "file", "servers.csv" },
                 },
             };
@@ -442,6 +449,9 @@ public sealed class PortalWebFlowTests
             return (response.StatusCode, await response.Content.ReadAsStringAsync());
         }
 
+        var forged = await ImportAsync("Name,Environment,Owner,Enabled\nsql01.contoso.com,P,T,TRUE\n"u8.ToArray(), "forged");
+        Assert.Equal(HttpStatusCode.BadRequest, forged.Status);
+        Assert.Empty(factory.State.Servers);
         var invalid = await SaveAsync(editPath, "");
         var added = await SaveAsync(editPath, "Test");
         var server = Assert.Single(factory.State.Servers);
@@ -451,19 +461,25 @@ public sealed class PortalWebFlowTests
             Regex.Match(opened, "name=\"ExpectedUpdatedUtc\" value=\"([^\"]+)\"").Groups[1].Value);
         var stale = await SaveAsync(path, "Production", version.Replace("2026", "2025", StringComparison.Ordinal));
         var edited = await SaveAsync(path, "Production", version);
+        var editedEnvironment = server.Environment;
         var list = await (await GetAsync("/Administration/Servers")).Content.ReadAsStringAsync();
         var missing = await GetAsync($"{editPath}/{Guid.NewGuid()}");
         var rejected = await ImportAsync("Name,Environment,Owner,Enabled\nshort,<i>P</i>,T,TRUE\n"u8.ToArray());
         var notUtf8 = await ImportAsync([.. "Name,Environment,Owner,Enabled\nsql01.contoso.com,Caf"u8, 0xE9, .. ",T,TRUE\n"u8]);
         var imported = await ImportAsync("\uFEFFName,Environment,Owner,Enabled\r\nsql01.contoso.com,Production,T,TRUE\r\n"u8.ToArray());
 
+        server.Update("Test", "Web team", true, new DateTimeOffset(2026, 8, 1, 14, 0, 0, TimeSpan.Zero));
+        var savedMeanwhile = await ImportAsync("Name,Environment,Owner,Enabled\nweb01.contoso.com,Production,T,TRUE\n"u8.ToArray());
+
+        Assert.Equal(HttpStatusCode.Conflict, savedMeanwhile.Status);
+        Assert.Contains("Nothing was saved", savedMeanwhile.Markup, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         Assert.Contains("Environment is required.", await invalid.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.Found, added.StatusCode);
         Assert.Contains("readonly", opened, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
         Assert.Equal(HttpStatusCode.Found, edited.StatusCode);
-        Assert.Equal(("web01.contoso.com", "Production"), (server.Name.Value, server.Environment));
+        Assert.Equal(("web01.contoso.com", "Production"), (server.Name.Value, editedEnvironment));
         Assert.Contains("&lt;b&gt;Web team&lt;/b&gt;", list, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, rejected.Status);

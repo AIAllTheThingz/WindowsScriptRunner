@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using WindowsScriptRunner.Application.Exceptions;
 using WindowsScriptRunner.Application.Servers;
+using WindowsScriptRunner.Domain.Exceptions;
 using WindowsScriptRunner.Web.Security;
 
 namespace WindowsScriptRunner.Web.Pages.Administration.Servers;
@@ -39,7 +40,8 @@ public sealed class ImportModel(ImportServersHandler importHandler) : PageModel
         {
             return Fail(StatusCodes.Status400BadRequest, "The file is not UTF-8. In Excel, save it as \"CSV UTF-8\".");
         }
-        catch (ApplicationConflictException)
+        // A server saved after this import read the clock is refused by the domain, so it is the same conflict.
+        catch (Exception exception) when (exception is ApplicationConflictException or DomainValidationException)
         {
             return Fail(
                 StatusCodes.Status409Conflict,

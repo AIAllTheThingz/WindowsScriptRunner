@@ -94,7 +94,10 @@ public sealed class ServerListTests
     [InlineData(Header + "web01.contoso.com,Production,Web team,yes\n", "Row 2: Enabled must be TRUE or FALSE")]
     [InlineData(Header + "web01.contoso.com,Production,Web team\n", "Row 2: Expected 4 columns but found 3")]
     [InlineData(Header + "a.contoso.com,P,T,TRUE\nA.contoso.com,P,T,TRUE\n", "Row 3: a.contoso.com is listed twice")]
-    [InlineData(Header + "\"web01.contoso.com\"x,P,T,TRUE\n", "Line 2: the quotation marks")]
+    [InlineData(Header + "\"web01.contoso.com\"x,P,T,TRUE\n", "Row 2: The quotation marks")]
+    [InlineData(Header + "\"web01.contoso.com,P,T,TRUE\n", "Row 2: The quotation marks")]
+    [InlineData(Header, "The first row must be")]
+    [InlineData(Header + "\n,,,\nweb01,P,T,TRUE\n", "Row 4: Server name")]
     public async Task ImportWithAnyProblemSavesNothing(string csv, string expected)
     {
         var result = await ImportAsync(csv);
@@ -114,6 +117,7 @@ public sealed class ServerListTests
         Assert.Equal(["Row 2", "Row 4"], problems.Errors.Select(error => error.Split(':')[0]));
         Assert.Contains("at most 2000", Assert.Single((await ImportAsync(full + "extra.contoso.com,P,T,TRUE\n")).Errors), StringComparison.Ordinal);
         Assert.Equal(2_000, (await ImportAsync(full)).Added);
+        Assert.Equal(2_001, (await ImportAsync(Header + string.Concat(Enumerable.Repeat("\"a\n", 100_000)))).Errors.Count);
     }
 
     [Fact]

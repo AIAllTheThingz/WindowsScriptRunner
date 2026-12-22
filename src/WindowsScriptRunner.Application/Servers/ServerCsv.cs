@@ -20,50 +20,64 @@ internal static class ServerCsv
         List<string> errors)
     {
         var servers = new Dictionary<ServerName, ManagedServer>();
-        using var parser = new TextFieldParser(csv) { Delimiters = [","] };
-        try
+        var rows = 0;
+        // One line at a time: a value cannot hold a line break, and an unclosed quote then costs one line, not the file.
+        for (var row = 1; csv.ReadLine() is { } line; row++)
         {
-            if (parser.ReadFields()?.SequenceEqual(Header, StringComparer.OrdinalIgnoreCase) != true)
+            try
             {
-                errors.Add($"The first row must be: {string.Join(',', Header)}");
-                return [];
-            }
+                if (row == 1)
+                {
+                    if (!Split(line).SequenceEqual(Header, StringComparer.OrdinalIgnoreCase))
+                    {
+                        break;
+                    }
 
-            for (var row = 2; parser.ReadFields() is { } fields; row++)
-            {
-                if (fields.All(string.IsNullOrWhiteSpace))
+                    continue;
+                }
+
+                if (line.Trim(',', ' ', '\t').Length == 0)
                 {
                     continue;
                 }
 
-                if (servers.Count == MaximumServers)
+                if (++rows > MaximumServers)
                 {
                     errors.Add($"One file can hold at most {MaximumServers} servers.");
                     return [];
                 }
 
-                try
+                var server = ReadServer(Split(line), now);
+                if (!servers.TryAdd(server.Name, server))
                 {
-                    var server = ReadServer(fields, now);
-                    if (!servers.TryAdd(server.Name, server))
-                    {
-                        errors.Add(string.Create(CultureInfo.InvariantCulture, $"Row {row}: {server.Name} is listed twice."));
-                    }
-                }
-                catch (DomainValidationException exception)
-                {
-                    errors.Add(string.Create(CultureInfo.InvariantCulture, $"Row {row}: {exception.Message}"));
+                    throw new DomainValidationException($"{server.Name} is listed twice.");
                 }
             }
+            catch (DomainValidationException exception)
+            {
+                errors.Add(string.Create(CultureInfo.InvariantCulture, $"Row {row}: {exception.Message}"));
+            }
         }
-        catch (MalformedLineException exception)
+
+        if (rows == 0 && errors.Count == 0)
         {
-            errors.Add(string.Create(
-                CultureInfo.InvariantCulture,
-                $"Line {exception.LineNumber}: the quotation marks are not valid CSV."));
+            errors.Add($"The first row must be {string.Join(',', Header)}, followed by one row for each server.");
         }
 
         return [.. servers.Values];
+    }
+
+    private static string[] Split(string line)
+    {
+        using var parser = new TextFieldParser(new StringReader(line)) { Delimiters = [","] };
+        try
+        {
+            return parser.ReadFields() ?? [];
+        }
+        catch (MalformedLineException)
+        {
+            throw new DomainValidationException("The quotation marks are not valid CSV.");
+        }
     }
 
     private static ManagedServer ReadServer(string[] fields, DateTimeOffset now)
