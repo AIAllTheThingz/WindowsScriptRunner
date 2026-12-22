@@ -280,6 +280,14 @@ public sealed class PortalWebFlowTests
                 OtherUserSid,
                 AdministratorGroupSid)).StatusCode);
         Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await SendAsAsync(
+                client,
+                HttpMethod.Get,
+                "/Administration",
+                ApproverSid,
+                ApproverGroupSid)).StatusCode);
+        Assert.Equal(
             HttpStatusCode.OK,
             (await SendAsAsync(
                 client,
