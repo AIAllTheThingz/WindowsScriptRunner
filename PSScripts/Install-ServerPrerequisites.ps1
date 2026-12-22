@@ -163,7 +163,12 @@ if ($Role -eq 'Sql' -and -not (Test-SqlServer) -and -not $WhatIfPreference) {
 $steps = @(
     @{
         Name    = 'PowerShell remoting (WinRM)'
-        Test    = { Test-WSMan -ComputerName localhost -ErrorAction SilentlyContinue }
+        Test    = {
+            # WinRM can answer while its PowerShell endpoint is missing, disabled, or closed to the network.
+            (Test-WSMan -ComputerName localhost -ErrorAction SilentlyContinue) -and
+            (Get-PSSessionConfiguration -Name Microsoft.PowerShell -ErrorAction SilentlyContinue |
+                Where-Object { $_.Enabled -eq 'True' -and $_.Permission -notlike '*NETWORK AccessDenied*' })
+        }
         Install = { Enable-PSRemoting -Force -Confirm:$false }
     }
     if ($features) {

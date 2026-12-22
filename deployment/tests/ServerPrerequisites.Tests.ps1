@@ -29,6 +29,7 @@ Describe 'Install-ServerPrerequisites' {
         $server = @{
             OS         = [pscustomobject]@{ ProductType = 3; BuildNumber = '20348'; Caption = 'Test OS' }
             Remoting   = $true
+            Endpoint   = [pscustomobject]@{ Enabled = 'True'; Permission = 'BUILTIN\Administrators AccessAllowed' }
             Features   = @()
             Restart    = 'No'
             RootKey    = $false
@@ -54,7 +55,11 @@ Describe 'Install-ServerPrerequisites' {
         }
         Mock Get-CimInstance { $server.OS }
         Mock Test-WSMan { if ($server.Remoting) { 'ok' } }
-        Mock Enable-PSRemoting { $server.Remoting = $true }
+        Mock Get-PSSessionConfiguration { if ($server.Endpoint) { $server.Endpoint } }
+        Mock Enable-PSRemoting {
+            $server.Remoting = $true
+            $server.Endpoint = [pscustomobject]@{ Enabled = 'True'; Permission = 'BUILTIN\Administrators AccessAllowed' }
+        }
         Mock Get-WindowsFeature {
             $Name | ForEach-Object { [pscustomobject]@{ Name = $_; InstallState = $(if ($_ -in $server.Features) { 'Installed' } else { 'Available' }) } }
         }
@@ -124,6 +129,16 @@ Describe 'Install-ServerPrerequisites' {
         foreach ($command in 'Enable-PSRemoting', 'Install-WindowsFeature', 'Add-KdsRootKey', 'Invoke-WebRequest', 'Start-Process', 'Restart-Service', 'New-NetFirewallRule') {
             Should -Invoke $command -Times 0 -Exactly
         }
+    }
+
+    It 'enables remoting when WinRM answers but the PowerShell endpoint is <Reason>' -ForEach @(
+        @{ Reason = 'missing'; Endpoint = $null }
+        @{ Reason = 'disabled'; Endpoint = [pscustomobject]@{ Enabled = 'False'; Permission = '' } }
+        @{ Reason = 'closed to the network'; Endpoint = [pscustomobject]@{ Enabled = 'True'; Permission = 'NT AUTHORITY\NETWORK AccessDenied, BUILTIN\Administrators AccessAllowed' } }
+    ) {
+        $server.Endpoint = $Endpoint
+        (& $installer General @quiet).Status | Should -Be 'Installed'
+        Should -Invoke Enable-PSRemoting -Times 1 -Exactly
     }
 
     It 'installs SQL Server silently with TCP and the current user as administrator' {
@@ -241,6 +256,8 @@ Describe 'Install-ServerPrerequisites on a real Windows Server' -Skip:($env:GITH
         $result = @(& $script $Role -WhatIf -WarningAction SilentlyContinue)
         $result | Format-Table -AutoSize | Out-String | Write-Host
         $result.Count | Should -Be $Steps
+        # GitHub's runner has remoting enabled, so this proves the endpoint check on a real server.
+        $result[0].Status | Should -Be 'Already installed'
         if ($Features) {
             # Windows ignores an unknown feature name without an error.
             @(Get-WindowsFeature -Name $Features).Count | Should -Be $Features.Count
