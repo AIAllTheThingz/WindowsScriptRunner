@@ -73,6 +73,7 @@ if ($PSCmdlet.ShouldProcess($ServiceName, "$serviceAction Windows Service using 
     Protect-DeploymentTree $resolvedPublishRoot 'PublishRoot' (Resolve-DeploymentIdentitySid $ServiceAccount)
 
     # CIM instead of sc.exe: Windows PowerShell 5.1 cannot pass the quotes the executable path needs.
+    # No StartPassword: Windows requires a null password for virtual accounts and gMSAs.
     $serviceSettings = @{
         DisplayName = $DisplayName
         PathName = $quotedExecutable
@@ -81,7 +82,6 @@ if ($PSCmdlet.ShouldProcess($ServiceName, "$serviceAction Windows Service using 
         StartMode = 'Automatic'
         DesktopInteract = $false
         StartName = $ServiceAccount
-        StartPassword = ''
     }
     $serviceResult = if ($null -eq $existingService) {
         Invoke-CimMethod -ClassName Win32_Service -MethodName Create -Arguments ($serviceSettings + @{ Name = $ServiceName })
