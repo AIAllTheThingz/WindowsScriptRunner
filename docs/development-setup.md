@@ -1,32 +1,85 @@
 # Development setup
 
-## Prerequisites
+## One-command test environment
 
-Install:
-
-- Git;
-- the .NET SDK selected by `global.json` (`10.0.302`, or a later patch in the same `10.0.3xx` feature band);
-- PowerShell 7.4 or later; and
-- SQL Server.
-
-PowerShell 7 is required for the real execution tests. SQL Server is required for development and the SQL test suite.
-
-Verify the selected SDK before restoring:
+From the repository root in **PowerShell 7.4 or later on Windows**, run:
 
 ```powershell
-dotnet --version
+.\Setup-TestEnvironment.ps1
 ```
 
-If the pinned SDK is installed under the user profile instead of a system location, configure it for the current PowerShell session before running the commands below:
+Install these prerequisites first:
+
+- Git and a .NET SDK compatible with `global.json`: **10.0.302 or a later 10.0.3xx patch**, including 10.0.303. The `latestPatch` policy does not accept 10.0.400 alone. Setup searches PATH, `%USERPROFILE%\.dotnet`, and the system .NET installation; it does not install an SDK or change machine-wide environment variables.
+- SQL Server running locally. The default `localhost` selects the default **MSSQLSERVER** instance. LocalDB and remote SQL hosts are not supported.
+- Microsoft's `sqlcmd.exe` on PATH.
+- An existing local or domain Windows group approved for portal administration. Your browser's Windows identity must belong to that group to access administrator pages.
+- An integrated SQL login with `CREATE ANY DATABASE` for a new database, or `db_owner`/database `CONTROL` for an existing database, plus permission to read its database identity metadata. Setup checks these permissions before modifying the database.
+- A free local HTTPS port, default **7127**. Internet/package-feed access may be needed to restore repository tools and build dependencies.
+
+First run prompts for a test database name and an existing Windows administrator group. Enter accepts the offered `WindowsScriptRunner_Test` and `BUILTIN\Administrators` defaults. Setup resolves and validates the group SID; there is no SID copying, account creation, or authentication bypass.
+
+Setup prints pending migrations, builds Web and Worker, creates the selected database if necessary, applies migrations, and starts both applications in the background. If a trusted ASP.NET Core development HTTPS certificate is missing, **Windows may display a certificate-trust confirmation dialog**. Approve that local development certificate to continue; certificate verification is not bypassed. The application readiness wait starts after prerequisite/build/migration work and defaults to 90 seconds.
+
+Successful output includes the portal URL, configuration and log locations, Worker identity, fresh heartbeat, and stop/restart commands. The default portal is [https://localhost:7127](https://localhost:7127). Web readiness checks SQL connectivity and pending migrations; setup also waits for Worker heartbeat advancement after registration. Use a Windows-authenticated browser for the portal; an anonymous health response is not proof of administrator access.
+
+Setup prints stage messages and the effective portal URL and log directory. `SUCCESS` or `ALREADY RUNNING` appears only after readiness succeeds, with process IDs and individual log paths. Startup errors identify the failing stage and include bounded log excerpts where available; readiness timeouts retain the last Web/SQL probe errors and heartbeat status. Early child exits fail promptly rather than waiting out the readiness timeout. These messages use the information stream; the success pipeline still returns one structured result.
+
+## Reruns and options
+
+Run the same command again to reuse saved settings, database, Worker identity, and healthy managed processes. Stop or rebuild/restart the managed applications with:
+
+```powershell
+.\Setup-TestEnvironment.ps1 -Action Stop
+.\Setup-TestEnvironment.ps1 -Action Restart
+```
+
+Stop preserves the database and configuration. A later default Start starts the saved environment again. Processes are matched using executable, actual DLL argument, creation time, and setup configuration marker; unrelated applications are not deliberately stopped.
+
+Explicit parameters replace saved answers:
+
+```powershell
+.\Setup-TestEnvironment.ps1 -SqlServer 'localhost\TESTSQL' -DatabaseName 'WindowsScriptRunner_Test' -AdministratorGroup 'BUILTIN\Administrators' -WebPort 7443
+.\Setup-TestEnvironment.ps1 -ReadinessTimeoutSeconds 120
+.\Setup-TestEnvironment.ps1 -WhatIf
+Get-Help .\Setup-TestEnvironment.ps1 -Full
+```
+
+`-SqlServer` accepts only a local host, optionally followed by an instance or port. `-WhatIf` performs discovery and reports the proposed operation without creating the database, configuration, or applications. `-Confirm` uses PowerShell's confirmation support. Existing compatible databases not already managed by setup require typing the exact database name to adopt them; `-AdoptExistingDatabase` supplies explicit adoption authorization for scripted use.
+
+Setup checks migration continuity, expected application objects, and essential columns before modifying an existing database. Unknown histories and incompatible schemas are rejected. It never drops, resets, or seeds a database to make setup succeed. Reviewed migrations can still change application state: the trusted DryRun evidence migration cancels legacy Execute jobs without persisted evidence and removes their leases. Review the printed pending migration list before adopting an older database.
+
+## Configuration, logs, and recovery
+
+Machine state is stored outside Git under:
+
+```text
+%LOCALAPPDATA%\WindowsScriptRunner\TestEnvironment\
+  state.json
+  runtime.json                          (only while startup/recovery is pending)
+  appsettings.TestEnvironment.<hash>.json
+  DatabaseOwnership\
+  Logs\
+```
+
+The state directory grants access to the current user and SYSTEM. Configuration is stored in separate generations; state is written atomically and selects the successful generation. Failed startup preserves previously selected settings, attempts to stop the new processes, and reports cleanup failures. Pending process records support recovery after an interrupted run. Database ownership is checked against database identity as well as its name. Databases and earlier successful configuration generations remain available; setup has no uninstall or data-reset operation.
+
+Both hosts load the selected external JSON through the setup-provided `WindowsScriptRunnerConfig` environment value. Missing or invalid selected files fail startup. Host configuration precedence is ordinary settings, selected external JSON, environment variables, then command-line options; file changes require restart. Setup supplies both children's settings and removes inherited application-specific overrides, so no separate terminal configuration is needed. SQL uses Windows integrated authentication; this local-only test connection does not request SQL transport encryption. Do not reuse these settings for remote or production hosting.
+
+Web and Worker standard output/error logs are under `Logs`. If startup fails, inspect those files and the setup error, correct the prerequisite/configuration problem, and rerun the same script. A readiness timeout is not success. Invalid SQL settings, unresolved groups, or an occupied port stop setup; choose an available port or correct the supplied value. A rejected state-directory ACL or malformed state record must be investigated before trusting it; do not erase working database/configuration state to silence the check.
+
+Setup leaves `Persistence:ApplyMigrationsOnStartup=false`, reviewed package enablement/registration disabled, `Worker:QueueProcessingEnabled=false`, and a stable nonempty Worker identity. It does not configure IIS, Windows Services, firewall rules, Kerberos/SPNs, production certificates, or remote access. See [Windows authentication](windows-authentication.md), [authorization matrix](authorization-matrix.md), and [Worker queue](worker-queue.md) for application behavior.
+
+## Validate the solution
+
+For manual validation, ensure `dotnet --version` resolves the repository SDK. If it is installed only under your profile, select it in this validation session:
 
 ```powershell
 $env:DOTNET_ROOT = Join-Path $env:USERPROFILE '.dotnet'
 $env:PATH = "$env:DOTNET_ROOT;$env:PATH"
 ```
 
-## Restore and validate
-
-From the repository root:
+Then run the complete repository sequence:
 
 ```powershell
 dotnet tool restore
@@ -37,58 +90,4 @@ dotnet format --verify-no-changes
 dotnet tool run dotnet-ef migrations has-pending-model-changes --project .\src\WindowsScriptRunner.Infrastructure\WindowsScriptRunner.Infrastructure.csproj --startup-project .\src\WindowsScriptRunner.Infrastructure\WindowsScriptRunner.Infrastructure.csproj --configuration Release --no-build
 ```
 
-The historical Phase 8 validation evidence is recorded in [validation report](validation-report.md). Current local refactor validation is recorded in [local refactor validation](local-refactor-validation.md).
-
-## Local database
-
-Web and Worker require `ConnectionStrings:WindowsScriptRunner`. For a disposable development database, configure the connection string through user secrets or a process environment variable. Do not commit credentials or workstation-specific connection strings.
-
-Web also requires approved Windows authorization groups outside the `Testing` environment. Use protected environment-specific configuration; these placeholders are intentionally not usable SIDs and must not be copied as production values:
-
-```powershell
-$env:ConnectionStrings__WindowsScriptRunner = '<protected SQL Server connection string>'
-$env:WindowsAuthorization__OperatorGroupSids__0 = '<operator-group-sid>'
-$env:WindowsAuthorization__ReportReaderGroupSids__0 = '<report-reader-group-sid>'
-$env:WindowsAuthorization__ApproverGroupSids__0 = '<approver-group-sid>'
-$env:WindowsAuthorization__AdministratorGroupSids__0 = '<administrator-group-sid>'
-```
-
-Use group SIDs, not user names, display names, or role strings. Startup rejects malformed, duplicate, broad, anonymous, and service-account group SIDs, and requires an administrator group outside tests. See [Windows authentication](windows-authentication.md).
-
-Apply the reviewed migrations:
-
-```powershell
-dotnet tool run dotnet-ef database update --project .\src\WindowsScriptRunner.Infrastructure\WindowsScriptRunner.Infrastructure.csproj --startup-project .\src\WindowsScriptRunner.Infrastructure\WindowsScriptRunner.Infrastructure.csproj
-```
-
-`Persistence:ApplyMigrationsOnStartup` remains `false` unless a controlled development environment explicitly opts in.
-
-## Start Web
-
-```powershell
-dotnet run --project .\src\WindowsScriptRunner.Web\WindowsScriptRunner.Web.csproj
-```
-
-The development launch profile uses `http://localhost:5093` and `https://localhost:7127`. Web uses Windows Negotiate and protects portal routes by default. Available anonymous health routes are:
-
-- `/health`
-- `/health/live`
-- `/health/ready`
-
-Readiness requires SQL connectivity and no pending migrations. The protected portal includes safe sign-out guidance, access-denied behavior, an Administrator-only page, job detail, typed Local Host Inventory list/lookup/detail, and approval queue/review/decision pages. Exact policies and URLs are in [authorization matrix](authorization-matrix.md).
-
-The local launch profile is not an IIS, TLS, Kerberos/SPN, browser-zone, service-account, or production-hosting validation. Test-only synthetic Windows identities exist only in the security-test project; use a real Windows-authenticated browser and approved group SID configuration for local manual checks. Negotiate does not create an application session to sign out; follow host policy to switch or end the Windows/browser session.
-
-## Start Worker
-
-```powershell
-dotnet run --project .\src\WindowsScriptRunner.Worker\WindowsScriptRunner.Worker.csproj
-```
-
-Configure a stable non-empty `Worker:NodeId`, or explicitly enable the development-only ephemeral identity option. The heartbeat interval defaults to 30 seconds.
-
-The reviewed inventory package and its registration both default to disabled. Enabling them also requires absolute, local, non-overlapping `PowerShellExecution:AllowedScriptRoot` and `WorkingRoot` paths. See [Worker queue](worker-queue.md) for the complete option contract.
-
-## Safety
-
-Development configuration must contain no committed secrets. The reviewed package accepts no arguments or credentials and performs no remoting, network access, or side effects.
+The current setup verification and checks not yet completed are recorded in [test setup validation](test-environment-validation.md). Historical evidence remains in [validation report](validation-report.md) and [local refactor validation](local-refactor-validation.md). Passing unit/build checks does not establish a working local setup or production readiness.

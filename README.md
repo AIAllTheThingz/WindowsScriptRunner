@@ -37,9 +37,22 @@ Phases 1–8 and the Phase 9 deployment-tooling foundation are implemented and m
 ## Prerequisites
 
 - Git
-- Stable .NET 10 SDK
+- A .NET SDK compatible with `global.json`: 10.0.302 or a later 10.0.3xx patch; 10.0.400 alone does not satisfy its `latestPatch` policy
 - PowerShell 7.4 or later for real execution tests and the reviewed package
 - SQL Server; the default SQL Server instance on `localhost` is used for development and tests
+- Microsoft `sqlcmd` on PATH for the one-command test setup
+
+## Start a test environment
+
+From the repository root in PowerShell 7.4 or later on Windows:
+
+```powershell
+.\Setup-TestEnvironment.ps1
+```
+
+The script prompts for a database and existing Windows administrator group, resolves the group SID, applies migrations, and starts Web and Worker. Accept the Windows development-certificate trust dialog when prompted. Configuration and logs stay under your local application-data directory. Subsequent runs reuse saved settings and healthy managed processes.
+
+Use `-Action Stop` or `-Action Restart` with the same script. See [development setup](docs/development-setup.md) for SQL permissions, overrides, recovery, and limitations, and [test setup validation](docs/test-environment-validation.md) for actual verification status.
 
 ## Validate the solution
 

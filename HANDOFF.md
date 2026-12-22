@@ -1,0 +1,78 @@
+# Windows Script Runner handoff
+
+**22 December 2026 · main · [811ee99](https://github.com/AIAllTheThingz/WindowsScriptRunner/commit/811ee99)**
+
+**Phase 9B is blocked.** The application and deployment tools are merged. The next action is for the release owner to open a protected change record, identify the representative Windows Server/IIS and SQL Server environment, and secure named owners and a maintenance window. Production approval, pilot and release are outstanding.
+
+Use the [roadmap](docs/roadmap.md) for scope and sequencing and the [deployment runbook](docs/phase-9-deployment.md) for the acceptance record and exact procedures. Update the roadmap when scope or milestone status changes. This handoff records the state at the commit above.
+
+## What ships together
+
+The .NET 10 Razor Pages portal authenticates users through Windows Negotiate and authorizes by group SID. SQL Server stores jobs, leases, audit evidence and typed reports. A Windows Worker claims supported jobs and runs a reviewed script in a bounded PowerShell 7.4+ child process. Process isolation provides execution limits, with no OS sandbox.
+
+The only executable package is **windows.local-host-inventory 1.0.0**. It is hash-pinned, local to the approved Worker, parameterless, ReadOnly and DryRun-only. Keep startup migrations, inventory enablement and startup registration disabled by default. The portal supports a fixed inventory request and authorized typed report views. It provides no arbitrary commands, uploads or raw-output downloads.
+
+## Completed work
+
+The [merged pull requests](https://github.com/AIAllTheThingz/WindowsScriptRunner/pulls?q=is%3Apr+is%3Amerged) and [architecture decisions](docs/decisions/) preserve the implementation history.
+
+| Phase and PRs | Delivered |
+| --- | --- |
+| 1–2 · scaffold and #1 | Solution layout, typed domain identifiers, immutable published versions, job state machine and application contracts. |
+| 3 · #2 | SQL Server persistence, EF Core migrations, transactional audit and schema. |
+| 4 · #3–4 | Worker queue, routing, lease claims, recovery, dispatch and terminal-state race fixes. |
+| 5 · #5–6 | Isolated PowerShell execution, bounded output and UTF-8-safe truncation. |
+| 6–7 · #8 and #7 | Reviewed inventory artifact, strict output parsing, durable typed results and report queries. |
+| 8 · #9 | Windows identity mapping, SID authorization, trusted approval fingerprints, approval/rejection workflow and safe report UI. |
+| 9A · #10 | Windows Service, IIS, SQL migration and reviewed artifact installation tooling. |
+| Maintenance · #11–16 | Governance pilot and pinned baseline, redundant code and asset cleanup, SQL test configuration and Release suite fixes, roadmap reconciliation. |
+| 9B implementation · #17 | Target-machine checks, native IIS and Hosting Bundle preflight, certificate/SNI and backup verification, authenticated submission pinned to one Worker. |
+| Build and resilience · #18 | Updated .NET packages and SQL client, added Windows CI, removed root AGENTS.md and retained scoped deployment and PowerShell instructions. Worker retries heartbeat failures through SQL outages and pauses claims until heartbeat persistence succeeds. |
+
+## Validation at this baseline
+
+[Windows CI](https://github.com/AIAllTheThingz/WindowsScriptRunner/actions/runs/50931234383) passed restore, format verification, Release build and **772 tests with zero failures or skips** on Windows Server 2025 with SQL LocalDB. Counts were 425 unit, 117 security, 110 PowerShell, 59 SQL Server, 58 Worker and 3 integration. [CodeQL](https://github.com/AIAllTheThingz/WindowsScriptRunner/actions/runs/50931246554) also passed.
+
+[PR #18](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/18) reports recovery after separate SQL Server 2022 stop and freeze exercises with one Worker process. Installed-service recovery remains to be demonstrated. Use the [validation report](docs/validation-report.md) for earlier results and [development setup](docs/development-setup.md) and [validation commands](README.md#validate-the-solution) to reproduce checks. Revalidate the exact release candidate if it changes.
+
+## One-command test environment — pending acceptance
+
+Branch `codex/test-environment-setup` includes the following changes on top of PR #18. Both hosts accept an optional absolute JSON file via `WindowsScriptRunnerConfig`. Environment variables and command-line overrides take precedence.
+
+- Modified files include `README.md`, `docs/development-setup.md` and both Web and Worker `Program.cs` entry points.
+- New files are `Setup-TestEnvironment.ps1`, `tests/Setup-TestEnvironment.Tests.ps1` and `docs/test-environment-validation.md`.
+- The local validation record reports 742 .NET and 14 Pester tests passing on the earlier baseline. It records an earlier timeout, a certificate-trust blocker and user-reported startup success. A separate Windows run on this branch passed the Release build, 772 .NET tests, 23 Pester tests, formatting and the EF pending-model check.
+- [ ] Review the setup changes and configuration precedence before merge.
+- [ ] Verify trusted HTTPS startup, rerun with data preservation, stop/restart, failure recovery and adoption of existing installations. Record results and submit the reviewed changes for merge.
+
+## Phase 9B — remaining acceptance work
+
+Record each outcome, evidence location, reviewer and date against the same release and environment. Keep private identifiers and protected settings in the change record. Names, targets and sign-offs remain open.
+
+- [ ] **Release and infrastructure owners** — Record Windows Server build, support lifecycle, domain and host topology, IIS, Hosting Bundle, SQL instance/version, maintenance window, stop criteria and rollback authority. Confirm the deployment scripts support that topology.
+- [ ] **Security and operations** — Provision separate least-privilege Web, Worker, runtime SQL and migration identities. Verify filesystem, service, IIS and database permissions. Configure approved group SIDs, protected .NET environment variables, secret rotation and separate absolute local trusted and working roots. External vault integration is unavailable.
+- [ ] **Release engineer** — Publish immutable Web and Worker outputs. Record commit, configuration class, artifact hashes and separate reviewed script hash. Independently review the idempotent EF script. Run discovery and every mutating script with `-WhatIf` and the approved `ExpectedMachineGuid`.
+- [ ] **DBA** — Confirm local SQL backup path permissions and restore authority. Verify a COPY_ONLY backup, rehearse forward migration and actual restore, then check migration state, retained data and application readiness. Rollback requires an explicit restore decision. Follow the [DBA procedure](docs/phase-9-deployment.md#native-dba-recovery-and-upgrade-procedure).
+- [ ] **Windows and IIS operators** — Install the reviewed artifact, Worker service and HTTPS site. Quiesce the queue and upgrade every Worker before enabling requests. Older Workers lack binding enforcement. Verify service account, startup, Hosting Bundle, certificate/SNI, renewal, SPNs, Kerberos, browser zones, allowed and denied users and `/health/ready`. IIS administration uses Windows PowerShell 5.1.
+- [ ] **Application and security reviewers** — Match stable `Worker:NodeId` to `Automation:LocalHostInventory:ApprovedWorkerNodeId` and the enabled registration. Exercise the authorized request through execution and report retrieval. Capture requester, exactly one `worker:<canonical-guid>` target, actual host, audit trail and typed result. Prove missing or invalid binding and disabled registration reject before writes. Preserve legacy `local-worker` targets without automatic reassignment.
+- [ ] **Operations and support** — Export redacted telemetry. Set thresholds, severity, routes, acknowledgment and escalation times for service health, readiness, heartbeat, queue, jobs, authorization, audit, migrations, backups and certificates. Alert on stale heartbeats and repeated heartbeat errors. The Worker can remain running during a SQL outage. Define retention, access and deletion authority for logs, reports, audits and backups.
+- [ ] **Test and recovery leads** — Exercise installed-service SQL outages, claim suspension and resumption, lease recovery, execution limits, alert delivery, upgrade and rollback. Verify application and data after recovery. Record security, privacy, accessibility and capacity results and update operator procedures.
+- [ ] **Accountable approvers** — Review the evidence with security, database, operations and support owners. Resolve or explicitly accept residual risks. Record a separate production-readiness decision for the exact artifact, configuration and environment before advancing.
+
+## Phase 10 — controlled pilot, blocked by Phase 9B
+
+- [ ] Approve an explicit allowlist of users and Worker hosts, pilot owners, observation window, stop criteria and rollback plan. Keep the inventory execution boundary fixed.
+- [ ] Track job success, lease recovery, execution bounds, denials, report availability, audit completeness, alerts and support outcomes throughout the window.
+- [ ] Have an operator exercise incident response and rollback from the runbooks. Resolve or formally accept every high or critical finding. Review pilot evidence and record a separate release decision.
+
+## Phase 11 — release, blocked by the pilot
+
+- [ ] Finalize supported versions, operational objectives, capacity and retention limits, incident ownership, support handoff and release notes.
+- [ ] Review user, administrator, accessibility, install, upgrade and recovery guidance. Prove a clean install and test an upgrade from the pilot if artifacts or configuration changed.
+- [ ] Obtain release, support, security, operations and rollback approvals tied to the exact artifact and supported environment. Record rollout and operational verification separately.
+
+## Beyond the committed release
+
+Additional reviewed local ReadOnly packages, discovery beyond the compiled allowlist, more typed report families, remote targets and credential injection, and side-effecting automation are unscheduled. Each needs separate design, threat analysis, authorization, failure recovery, tests and approval. Arbitrary script upload and command execution are outside the product plan.
+
+For deeper context see the [architecture](docs/architecture.md), [authorization matrix](docs/authorization-matrix.md), [approval workflow](docs/approval-workflow.md), [Worker queue](docs/worker-queue.md), [security model](docs/security.md) and [deployment scripts](deployment/).
