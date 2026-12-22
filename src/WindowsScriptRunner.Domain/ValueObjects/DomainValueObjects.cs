@@ -104,6 +104,27 @@ public sealed class TargetName : IEquatable<TargetName>
     public override string ToString() => Value;
 }
 
+/// <summary>A fully qualified DNS host name in lower case. IP addresses and short names are rejected.</summary>
+public sealed record ServerName
+{
+    private static readonly Regex ValidPattern = new(
+        @"\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?\z",
+        RegexOptions.CultureInvariant);
+
+    public ServerName(string value)
+    {
+        Value = Guard.RequiredTrimmed(value, nameof(ServerName), 253).ToLowerInvariant();
+        if (!ValidPattern.IsMatch(Value))
+        {
+            throw new DomainValidationException(
+                "Server name must be a full DNS name such as web01.contoso.com, using letters, numbers, hyphens and periods.");
+        }
+    }
+
+    public string Value { get; }
+    public override string ToString() => Value;
+}
+
 public sealed record ChangeReference
 {
     public ChangeReference(string value)

@@ -82,6 +82,14 @@ public sealed record WorkerNodeId
     public override string ToString() => Value.ToString("D");
 }
 
+public sealed record ManagedServerId
+{
+    public ManagedServerId(Guid value) => Value = IdentifierGuard.NotEmpty(value, nameof(ManagedServerId));
+    public Guid Value { get; }
+    public static ManagedServerId New() => new(Guid.NewGuid());
+    public override string ToString() => Value.ToString("D");
+}
+
 public sealed record AuditEventId
 {
     public AuditEventId(Guid value) => Value = IdentifierGuard.NotEmpty(value, nameof(AuditEventId));

@@ -8,6 +8,7 @@ using WindowsScriptRunner.Domain.Exceptions;
 using WindowsScriptRunner.Domain.Identifiers;
 using WindowsScriptRunner.Domain.Jobs;
 using WindowsScriptRunner.Domain.Scripts;
+using WindowsScriptRunner.Domain.Servers;
 using WindowsScriptRunner.Domain.ValueObjects;
 using WindowsScriptRunner.Domain.Workers;
 using WindowsScriptRunner.Infrastructure.Persistence.Entities;
@@ -217,6 +218,47 @@ internal static class PersistenceMapper
         SynchronizeExecutions(job, entity);
         SynchronizeApprovals(job, entity);
         SynchronizeLease(job, entity);
+    }
+
+    public static ServerEntity ToEntity(ManagedServer server)
+    {
+        ArgumentNullException.ThrowIfNull(server);
+        return new ServerEntity
+        {
+            Id = server.Id.Value,
+            Name = server.Name.Value,
+            Environment = server.Environment,
+            Owner = server.Owner,
+            IsEnabled = server.IsEnabled,
+            CreatedUtc = ToUtc(server.CreatedUtc),
+            UpdatedUtc = ToUtc(server.UpdatedUtc),
+        };
+    }
+
+    public static ManagedServer ToDomain(ServerEntity entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        return ManagedServer.Rehydrate(
+            new ManagedServerId(entity.Id),
+            new ServerName(entity.Name),
+            entity.Environment,
+            entity.Owner,
+            entity.IsEnabled,
+            entity.CreatedUtc,
+            entity.UpdatedUtc);
+    }
+
+    public static void Synchronize(ManagedServer server, ServerEntity entity)
+    {
+        RequireSame(
+            server.Id.Value == entity.Id &&
+            server.Name.Value == entity.Name &&
+            ToUtc(server.CreatedUtc) == entity.CreatedUtc,
+            "Server immutable persistence state does not match the aggregate.");
+        entity.Environment = server.Environment;
+        entity.Owner = server.Owner;
+        entity.IsEnabled = server.IsEnabled;
+        entity.UpdatedUtc = ToUtc(server.UpdatedUtc);
     }
 
     public static WorkerNodeEntity ToEntity(WorkerNode worker)

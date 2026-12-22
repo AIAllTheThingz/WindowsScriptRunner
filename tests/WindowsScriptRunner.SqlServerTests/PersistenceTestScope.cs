@@ -20,6 +20,9 @@ internal sealed class PersistenceTestScope : IAsyncDisposable
         Credentials = new SqlCredentialReferenceRepository(
             Context,
             NullLogger<SqlCredentialReferenceRepository>.Instance);
+        Servers = new SqlManagedServerRepository(
+            Context,
+            NullLogger<SqlManagedServerRepository>.Instance);
         Reports = new SqlJobReportRepository(
             Context,
             NullLogger<SqlJobReportRepository>.Instance);
@@ -45,6 +48,7 @@ internal sealed class PersistenceTestScope : IAsyncDisposable
     public SqlScriptDefinitionRepository Scripts { get; }
     public SqlWorkerNodeRepository Workers { get; }
     public SqlCredentialReferenceRepository Credentials { get; }
+    public SqlManagedServerRepository Servers { get; }
     public SqlJobReportRepository Reports { get; }
     public SqlAuditWriter Audits { get; }
     public SqlUnitOfWork UnitOfWork { get; }

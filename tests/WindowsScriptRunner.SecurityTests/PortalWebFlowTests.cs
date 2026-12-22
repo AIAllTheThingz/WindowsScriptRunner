@@ -16,6 +16,7 @@ using WindowsScriptRunner.Application.Abstractions;
 using WindowsScriptRunner.Application.Reports;
 using WindowsScriptRunner.Automation;
 using WindowsScriptRunner.Contracts.Jobs;
+using WindowsScriptRunner.Contracts.Servers;
 using WindowsScriptRunner.Contracts.Workers;
 using WindowsScriptRunner.Domain;
 using WindowsScriptRunner.Domain.Auditing;
@@ -23,6 +24,7 @@ using WindowsScriptRunner.Domain.Identifiers;
 using WindowsScriptRunner.Domain.Jobs;
 using WindowsScriptRunner.Domain.Reports;
 using WindowsScriptRunner.Domain.Scripts;
+using WindowsScriptRunner.Domain.Servers;
 using WindowsScriptRunner.Domain.ValueObjects;
 using WindowsScriptRunner.Domain.Workers;
 using WindowsScriptRunner.Web.Pages.Reports.LocalHostInventory;
@@ -364,6 +366,114 @@ public sealed class PortalWebFlowTests
         Assert.Contains("<td>Offline</td>", await offline.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Contains("<td>Online</td>", await online.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Contains("1 of 1", await dashboard.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("/Administration/Servers")]
+    [InlineData("/Administration/Servers/Edit")]
+    [InlineData("/Administration/Servers/Import")]
+    public async Task ServerListPagesRequireAnAdministratorAndAntiforgery(string path)
+    {
+        using var factory = new PortalWebApplicationFactory();
+        using var client = factory.CreateClient();
+        const string otherGroups = $"{OperatorGroupSid}|{ReportReaderGroupSid}|{ApproverGroupSid}";
+        var form = new Dictionary<string, string> { ["Name"] = "web01.contoso.com" };
+
+        var statuses = new List<HttpStatusCode>();
+        foreach (var method in new[] { HttpMethod.Get, HttpMethod.Post })
+        {
+            statuses.Add((await client.SendAsync(new HttpRequestMessage(method, path))).StatusCode);
+            statuses.Add((await SendAsAsync(client, method, path, RequesterSid, otherGroups, form)).StatusCode);
+        }
+
+        Assert.Equal(
+            [HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden, HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden],
+            statuses);
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await SendAsAsync(client, HttpMethod.Get, path, RequesterSid, AdministratorGroupSid)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await SendAsAsync(client, HttpMethod.Post, path, RequesterSid, AdministratorGroupSid, form)).StatusCode);
+        Assert.Equal(0, factory.State.CommitCount);
+    }
+
+    [Fact]
+    public async Task AdministratorAddsEditsAndImportsServers()
+    {
+        using var factory = new PortalWebApplicationFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        const string editPath = "/Administration/Servers/Edit";
+        const string importPath = "/Administration/Servers/Import";
+        Task<HttpResponseMessage> GetAsync(string path) =>
+            SendAsAsync(client, HttpMethod.Get, path, RequesterSid, AdministratorGroupSid);
+        var token = ExtractAntiforgeryToken(await (await GetAsync(editPath)).Content.ReadAsStringAsync());
+        Task<HttpResponseMessage> SaveAsync(string path, string environment, string? expected = null)
+        {
+            var form = new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = token,
+                ["Name"] = "WEB01.contoso.com",
+                ["Environment"] = environment,
+                ["Owner"] = "<b>Web team</b>",
+                ["IsEnabled"] = "true",
+            };
+            if (expected is not null)
+            {
+                form["ExpectedUpdatedUtc"] = expected;
+            }
+
+            return SendAsAsync(client, HttpMethod.Post, path, RequesterSid, AdministratorGroupSid, form);
+        }
+
+        async Task<(HttpStatusCode Status, string Markup)> ImportAsync(byte[] csv)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, importPath)
+            {
+                Content = new MultipartFormDataContent
+                {
+                    { new StringContent(token), "__RequestVerificationToken" },
+                    { new ByteArrayContent(csv), "file", "servers.csv" },
+                },
+            };
+            request.Headers.Add(TestWindowsAuthenticationHandler.UserSidHeader, RequesterSid);
+            request.Headers.Add(TestWindowsAuthenticationHandler.GroupSidHeader, AdministratorGroupSid);
+            var response = await client.SendAsync(request);
+            return (response.StatusCode, await response.Content.ReadAsStringAsync());
+        }
+
+        var invalid = await SaveAsync(editPath, "");
+        var added = await SaveAsync(editPath, "Test");
+        var server = Assert.Single(factory.State.Servers);
+        var path = $"{editPath}/{server.Id}";
+        var opened = await (await GetAsync(path)).Content.ReadAsStringAsync();
+        var version = WebUtility.HtmlDecode(
+            Regex.Match(opened, "name=\"ExpectedUpdatedUtc\" value=\"([^\"]+)\"").Groups[1].Value);
+        var stale = await SaveAsync(path, "Production", version.Replace("2026", "2025", StringComparison.Ordinal));
+        var edited = await SaveAsync(path, "Production", version);
+        var list = await (await GetAsync("/Administration/Servers")).Content.ReadAsStringAsync();
+        var missing = await GetAsync($"{editPath}/{Guid.NewGuid()}");
+        var rejected = await ImportAsync("Name,Environment,Owner,Enabled\nshort,<i>P</i>,T,TRUE\n"u8.ToArray());
+        var notUtf8 = await ImportAsync([.. "Name,Environment,Owner,Enabled\nsql01.contoso.com,Caf"u8, 0xE9, .. ",T,TRUE\n"u8]);
+        var imported = await ImportAsync("\uFEFFName,Environment,Owner,Enabled\r\nsql01.contoso.com,Production,T,TRUE\r\n"u8.ToArray());
+
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Contains("Environment is required.", await invalid.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Found, added.StatusCode);
+        Assert.Contains("readonly", opened, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        Assert.Equal(HttpStatusCode.Found, edited.StatusCode);
+        Assert.Equal(("web01.contoso.com", "Production"), (server.Name.Value, server.Environment));
+        Assert.Contains("&lt;b&gt;Web team&lt;/b&gt;", list, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.Status);
+        Assert.Contains("Row 2: Server name must be a full DNS name", rejected.Markup, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.BadRequest, notUtf8.Status);
+        Assert.Contains("not UTF-8", notUtf8.Markup, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, imported.Status);
+        Assert.Contains("1 added, 0 updated, 0 unchanged", imported.Markup, StringComparison.Ordinal);
+        Assert.Equal(2, factory.State.Servers.Count);
+        Assert.Equal((3, 3), (factory.State.AuditCount, factory.State.CommitCount));
     }
 
     [Fact]
@@ -825,6 +935,7 @@ public sealed class PortalWebFlowTests
                 services.RemoveAll<IScriptDefinitionRepository>();
                 services.RemoveAll<IJobReportRepository>();
                 services.RemoveAll<IWorkerNodeRepository>();
+                services.RemoveAll<IManagedServerRepository>();
                 services.RemoveAll<IAuditWriter>();
                 services.RemoveAll<IUnitOfWork>();
                 services.RemoveAll<IWorkerCoordinationClock>();
@@ -839,6 +950,7 @@ public sealed class PortalWebFlowTests
                 services.AddScoped<IScriptDefinitionRepository, PortalScriptRepository>();
                 services.AddScoped<IJobReportRepository, PortalReportRepository>();
                 services.AddScoped<IWorkerNodeRepository, PortalWorkerRepository>();
+                services.AddScoped<IManagedServerRepository, PortalServerRepository>();
                 services.AddScoped<IAuditWriter, PortalAuditWriter>();
                 services.AddScoped<IUnitOfWork, PortalUnitOfWork>();
                 services.AddSingleton<IWorkerCoordinationClock, PortalClock>();
@@ -942,6 +1054,7 @@ public sealed class PortalWebFlowTests
         internal JobReport OtherReport { get; }
         internal UserIdentity OtherRequester { get; }
         internal string SecureReference { get; }
+        internal List<ManagedServer> Servers { get; } = [];
         internal int AuditCount { get; set; }
         internal int CommitCount { get; set; }
         internal int RequesterReportListCount { get; set; }
@@ -1234,6 +1347,21 @@ public sealed class PortalWebFlowTests
                     new Dictionary<string, string>()),
             ]);
 
+        public Task<IReadOnlyList<ServerSummaryResponse>> ListServersAsync(
+            string? search,
+            int skip,
+            int maximumCount,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ServerSummaryResponse>>(state.Servers
+                .Select(server => new ServerSummaryResponse(
+                    server.Id.Value,
+                    server.Name.Value,
+                    server.Environment,
+                    server.Owner,
+                    server.IsEnabled,
+                    server.UpdatedUtc))
+                .ToArray());
+
         private IEnumerable<JobSummaryResponse> Jobs(UserIdentity? requester) =>
             new[]
             {
@@ -1254,6 +1382,26 @@ public sealed class PortalWebFlowTests
                 state.Job.UpdatedUtc,
                 null,
                 null);
+    }
+
+    private sealed class PortalServerRepository(PortalState state) : IManagedServerRepository
+    {
+        public Task<ManagedServer?> GetByIdAsync(ManagedServerId id, CancellationToken cancellationToken) =>
+            Task.FromResult(state.Servers.SingleOrDefault(server => server.Id == id));
+
+        public Task<IReadOnlyList<ManagedServer>> ListByNameAsync(
+            IReadOnlyCollection<ServerName> names,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ManagedServer>>(
+                state.Servers.Where(server => names.Contains(server.Name)).ToArray());
+
+        public Task AddAsync(ManagedServer server, CancellationToken cancellationToken)
+        {
+            state.Servers.Add(server);
+            return Task.CompletedTask;
+        }
+
+        public Task UpdateAsync(ManagedServer server, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private sealed class PortalReportRepository(PortalState state) : IJobReportRepository

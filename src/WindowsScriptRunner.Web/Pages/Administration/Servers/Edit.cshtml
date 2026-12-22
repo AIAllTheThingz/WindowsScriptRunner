@@ -1,0 +1,35 @@
+@page "{serverId:guid?}"
+@model WindowsScriptRunner.Web.Pages.Administration.Servers.EditModel
+@{
+    ViewData["Title"] = Model.ServerId is null ? "Add server" : "Edit server";
+}
+
+<h1>@ViewData["Title"]</h1>
+<form method="post">
+    <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+    @if (Model.ServerId is not null)
+    {
+        <input type="hidden" name="ExpectedUpdatedUtc" value="@Model.ExpectedUpdatedUtc.ToString("O")" />
+    }
+    <div class="mb-3">
+        <label asp-for="Name">Full server name</label>
+        <input asp-for="Name" class="form-control" maxlength="253" required readonly="@(Model.ServerId is not null)" aria-describedby="name-help" />
+        <div id="name-help" class="form-text">For example web01.contoso.com. It cannot be changed later.</div>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Environment">Environment</label>
+        <input asp-for="Environment" class="form-control" maxlength="50" required aria-describedby="environment-help" />
+        <div id="environment-help" class="form-text">For example Production or Test.</div>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Owner">Owner</label>
+        <input asp-for="Owner" class="form-control" maxlength="200" required aria-describedby="owner-help" />
+        <div id="owner-help" class="form-text">The team responsible for this server.</div>
+    </div>
+    <div class="mb-3 form-check">
+        <input asp-for="IsEnabled" class="form-check-input" />
+        <label asp-for="IsEnabled" class="form-check-label">Enabled</label>
+    </div>
+    <button type="submit" class="btn btn-primary">Save</button>
+    <a class="btn btn-outline-secondary" asp-page="/Administration/Servers/Index">Cancel</a>
+</form>

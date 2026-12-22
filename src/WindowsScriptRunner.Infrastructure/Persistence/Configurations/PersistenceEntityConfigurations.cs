@@ -469,6 +469,30 @@ internal sealed class WorkerNodeConfiguration : IEntityTypeConfiguration<WorkerN
     }
 }
 
+internal sealed class ServerConfiguration : IEntityTypeConfiguration<ServerEntity>
+{
+    public void Configure(EntityTypeBuilder<ServerEntity> builder)
+    {
+        builder.ToTable(
+            "Servers",
+            "wsr",
+            table =>
+            {
+                table.HasCheckConstraint("CK_Servers_Id", "[Id] <> '00000000-0000-0000-0000-000000000000'");
+                table.HasCheckConstraint("CK_Servers_Timestamps", "[CreatedUtc] <= [UpdatedUtc]");
+            });
+        builder.HasKey(entity => entity.Id);
+        builder.Property(entity => entity.Id).ValueGeneratedNever();
+        builder.Property(entity => entity.Name).HasMaxLength(253).IsRequired();
+        builder.Property(entity => entity.Environment).HasMaxLength(50).IsRequired();
+        builder.Property(entity => entity.Owner).HasMaxLength(200).IsRequired();
+        builder.Property(entity => entity.CreatedUtc).HasColumnType("datetimeoffset(7)");
+        builder.Property(entity => entity.UpdatedUtc).HasColumnType("datetimeoffset(7)");
+        builder.Property(entity => entity.RowVersion).IsRowVersion().IsConcurrencyToken();
+        builder.HasIndex(entity => entity.Name).IsUnique().HasDatabaseName("UX_Servers_Name");
+    }
+}
+
 internal sealed class WorkerCapabilityConfiguration : IEntityTypeConfiguration<WorkerCapabilityEntity>
 {
     public void Configure(EntityTypeBuilder<WorkerCapabilityEntity> builder)

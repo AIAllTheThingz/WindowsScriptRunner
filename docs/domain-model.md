@@ -23,7 +23,7 @@ classDiagram
 
 Protected states are reachable only through intention-revealing operations that create or validate their required evidence. Validation-only and dry-run-only completions have dedicated operations. Execute-only states require `RequestedPhase == Execute`. A started `JobExecution` is completed only by the aggregate execution-outcome operation, which completes the attempt and terminalizes the job together; direct terminal job operations reject active attempts. All actor, timestamp, lifecycle, enum, and child-object validation occurs before aggregate fields or collections are mutated, so a failed operation leaves the aggregate unchanged.
 
-`WorkerNode` owns capabilities and monotonic heartbeat state. `AuditEvent` defensively copies non-sensitive properties. `CredentialReference` represents only an external provider reference and never contains a raw credential.
+`WorkerNode` owns capabilities and monotonic heartbeat state. `ManagedServer` is one entry in the server list; its `ServerName` accepts only full DNS names. `AuditEvent` defensively copies non-sensitive properties. `CredentialReference` represents only an external provider reference and never contains a raw credential.
 
 `JobReport` is immutable, belongs to one job and pinned script version, records a known `ReportFormat`, and owns exactly one typed payload. The current `LocalHostInventoryReportPayload` contains only canonical, bounded report fields. Domain construction and rehydration reject missing, duplicate, mismatched, undefined, or malformed report state.
 

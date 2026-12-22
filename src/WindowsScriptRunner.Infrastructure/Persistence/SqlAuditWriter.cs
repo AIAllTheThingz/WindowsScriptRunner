@@ -2,7 +2,6 @@ using Microsoft.Extensions.Logging;
 using WindowsScriptRunner.Application.Abstractions;
 using WindowsScriptRunner.Application.Exceptions;
 using WindowsScriptRunner.Domain.Auditing;
-using WindowsScriptRunner.Infrastructure.Persistence.Entities;
 using WindowsScriptRunner.Infrastructure.Persistence.Mapping;
 
 namespace WindowsScriptRunner.Infrastructure.Persistence;
@@ -15,15 +14,18 @@ public sealed class SqlAuditWriter(
     {
         ArgumentNullException.ThrowIfNull(auditEvent);
         cancellationToken.ThrowIfCancellationRequested();
-        if (dbContext.ChangeTracker
-            .Entries<AuditEventEntity>()
-            .Any(entry => entry.Entity.Id == auditEvent.Id.Value))
+        try
+        {
+            // EF checks the key itself; scanning every tracked entity per event makes large imports quadratic.
+            dbContext.AuditEvents.Add(PersistenceMapper.ToEntity(auditEvent));
+        }
+        catch (InvalidOperationException exception)
         {
             throw new ApplicationConflictException(
-                "An audit event with the same identifier is already tracked in this persistence scope.");
+                "An audit event with the same identifier is already tracked in this persistence scope.",
+                exception);
         }
 
-        dbContext.AuditEvents.Add(PersistenceMapper.ToEntity(auditEvent));
         logger.LogDebug(
             "Audit writer staged event {AuditEventId} for entity type {EntityType}",
             auditEvent.Id,

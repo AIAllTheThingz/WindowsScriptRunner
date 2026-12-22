@@ -226,6 +226,18 @@ internal sealed class WorkerCapabilityEntity
     public WorkerNodeEntity WorkerNode { get; set; } = null!;
 }
 
+internal sealed class ServerEntity
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Environment { get; set; } = string.Empty;
+    public string Owner { get; set; } = string.Empty;
+    public bool IsEnabled { get; set; }
+    public DateTimeOffset CreatedUtc { get; set; }
+    public DateTimeOffset UpdatedUtc { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
 internal sealed class CredentialReferenceEntity
 {
     public Guid Id { get; set; }

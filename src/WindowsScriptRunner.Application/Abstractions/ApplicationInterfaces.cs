@@ -1,5 +1,6 @@
 using WindowsScriptRunner.Application.Queue;
 using WindowsScriptRunner.Contracts.Jobs;
+using WindowsScriptRunner.Contracts.Servers;
 using WindowsScriptRunner.Contracts.Workers;
 using WindowsScriptRunner.Domain;
 using WindowsScriptRunner.Domain.Auditing;
@@ -8,6 +9,7 @@ using WindowsScriptRunner.Domain.Identifiers;
 using WindowsScriptRunner.Domain.Jobs;
 using WindowsScriptRunner.Domain.Reports;
 using WindowsScriptRunner.Domain.Scripts;
+using WindowsScriptRunner.Domain.Servers;
 using WindowsScriptRunner.Domain.ValueObjects;
 using WindowsScriptRunner.Domain.Workers;
 
@@ -67,6 +69,11 @@ public interface IPortalOverviewReader
     Task<IReadOnlyList<WorkerSummaryResponse>> ListWorkersAsync(
         int maximumCount,
         CancellationToken cancellationToken);
+    Task<IReadOnlyList<ServerSummaryResponse>> ListServersAsync(
+        string? search,
+        int skip,
+        int maximumCount,
+        CancellationToken cancellationToken);
 }
 
 public interface IScriptDefinitionRepository
@@ -83,6 +90,16 @@ public interface IWorkerNodeRepository
     Task<WorkerNode?> GetByIdAsync(WorkerNodeId id, CancellationToken cancellationToken);
     Task AddAsync(WorkerNode workerNode, CancellationToken cancellationToken);
     Task UpdateAsync(WorkerNode workerNode, CancellationToken cancellationToken);
+}
+
+public interface IManagedServerRepository
+{
+    Task<ManagedServer?> GetByIdAsync(ManagedServerId id, CancellationToken cancellationToken);
+    Task<IReadOnlyList<ManagedServer>> ListByNameAsync(
+        IReadOnlyCollection<ServerName> names,
+        CancellationToken cancellationToken);
+    Task AddAsync(ManagedServer server, CancellationToken cancellationToken);
+    Task UpdateAsync(ManagedServer server, CancellationToken cancellationToken);
 }
 
 public interface ICredentialReferenceRepository
