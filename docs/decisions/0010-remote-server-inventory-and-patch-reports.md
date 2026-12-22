@@ -1,0 +1,134 @@
+# ADR 0010: Server inventory and patch-level reports from remote servers
+
+- Status: Accepted 2026-12-21. Collection is not built yet, and the open points at the end come first.
+- Date: 2026-12-21
+
+## Context
+
+The team needs an inventory of about 800 Windows servers and a report of which ones are behind on
+patches. Today the only package reads the Worker's own host, and `security.md` promises that no
+remoting, credential retrieval or secret injection exists. This design adds one read-only remote
+collection and nothing else.
+
+## Decision in short
+
+1. The Worker service signs in to servers as its own **group managed service account (gMSA)**. The
+   application never stores, reads, prompts for or passes on a password.
+2. Each server exposes one **Just Enough Administration (JEA) endpoint** with one read-only function.
+   The gMSA can call that function and nothing else, and is not an administrator there.
+3. Each server is collected by **its own job**, grouped into a collection run. The existing queue,
+   leases, retries, audit and typed reports are reused.
+4. Patch level is the server's **Windows build and update revision** compared with a baseline that an
+   administrator approves each month.
+
+## Credentials
+
+| Question | Answer |
+| --- | --- |
+| What identity connects? | The Worker's gMSA. The Worker installer already accepts one. |
+| Who knows the password? | Nobody. Active Directory creates and rotates it, and only the Worker hosts may use it. |
+| What does our database hold? | No credential. `CredentialReference` stays unused by this feature. |
+| How does it sign in? | Kerberos only, to a fully qualified name. No NTLM, CredSSP, TrustedHosts, IP addresses or delegation. The gMSA is marked as not delegable. |
+| What can it do on a server? | Call `Get-WsrServerInventory` through the JEA endpoint. It is in no administrators group. |
+| What if the Worker host is compromised? | The attacker can read the same inventory facts from the listed servers. They cannot run commands on them. |
+| What if the portal or database is compromised? | They cannot send the Worker to any host: the Worker checks every name against domain suffixes in its own protected configuration. |
+
+Rejected alternatives:
+
+- **A domain account with a stored password.** It needs a vault, injection and rotation, and leaks more.
+- **A gMSA that is a local administrator on every server.** It is simpler to deploy, but one
+  compromised Worker would then control all 800 servers.
+- **An agent on every server.** It is more software to install, patch and secure.
+
+Servers outside the Worker's Active Directory trust, such as a DMZ or workgroup, are **not supported
+in the first version**. The later answer is a second Worker with its own gMSA in that domain, not a
+stored password.
+
+## What runs on each server
+
+- One signed module and one JEA session configuration, deployed by Group Policy or the existing
+  configuration tool. This repository supplies the files, a register script and an unregister script.
+- Only the gMSA may connect. The session has no language, no providers and one visible function.
+- It runs as a temporary virtual account placed in the local **Users** group, not Administrators
+  (`RunAsVirtualAccountGroups`). If a fact cannot be read that way, it is dropped rather than
+  raising the privilege.
+- Domain controllers are excluded from the first version, because a misconfigured JEA virtual account
+  is a Domain Admin there.
+- It needs WinRM on port 5985 from the Worker hosts only. Kerberos encrypts the traffic.
+
+The function takes no parameters and returns one JSON document of at most 8 KiB: computer name, OS
+name and edition, build and update revision (UBR), last installed update date, last start time and
+whether a restart is pending. It collects no users, software, processes or network details.
+
+## What changes in the application
+
+**Server list.** A new `Servers` table: fully qualified name, environment, owner, enabled flag.
+Administrators add servers by hand or import a CSV file; every change is audited. Reading from
+Active Directory can come later.
+
+**Collection.** A new reviewed, hash-pinned package, `windows.remote-server-inventory`, stays
+ReadOnly and DryRun-only. Its script gets one allowlisted argument, the server name, and calls the
+JEA endpoint. An operator requests a run for all enabled servers or for one environment. That creates
+one job per server in a single transaction, all with the same `CollectionRunId`.
+
+- One unreachable server fails alone and is reported as *unreachable*, separately from *access denied*
+  and *invalid answer*.
+- Each server gets a 60-second limit. At 16 jobs at once and an assumed 10 seconds each, 800 servers
+  take about 9 minutes. This must be measured before it is relied on.
+- A server cannot have two open collection jobs.
+
+**Untrusted answers.** A server may be compromised, so its answer goes through the same strict parser
+rules as today: size limit, exact fields, no duplicates, bounded text. The answered name must match
+the requested server.
+
+**Patch report.** A new `PatchBaselines` table holds, per Windows build, the lowest acceptable
+revision and its release date. Administrators update it after Patch Tuesday. Each server is shown as:
+
+| Result | Meaning |
+| --- | --- |
+| Current | Revision is at or above the baseline |
+| Behind | Revision is below the baseline; shows how many days since that baseline was released |
+| Unknown build | No baseline exists for this build |
+| No recent data | The last successful answer is older than 7 days, or there is none |
+
+The report shows totals, filters by result, environment and owner, and offers a CSV download with
+formula-injection protection. A pending restart is shown beside the result, because the revision does
+not change until the restart.
+
+This works for Windows Server 2016 and later, where updates are cumulative. Older versions appear as
+*Unknown build*. The report shows the Windows patch level only, not SQL Server or other products.
+
+**Access.** The existing groups apply: administrators manage servers and baselines, operators start
+collections, and report readers, approvers and administrators see results.
+
+## Pull requests
+
+1. Server list: table, administration page, CSV import, audit.
+2. Collection: JEA files, package, strict parser, typed report, run request and progress page.
+3. Patch report: baselines, report page, CSV download.
+4. Nightly schedule and data retention.
+
+Each one keeps the Windows checks green. Number 2 updates `security.md`, because it changes a promise
+made there, and gets its own security review.
+
+## Testing
+
+- Parser, access rules, server-name checks, baseline comparison and the 800-server run are covered by
+  automated tests that need no remote server.
+- Real Kerberos, gMSA and JEA behavior needs a small Active Directory lab: a domain controller, one
+  Worker host and two member servers. The development computer is not in a domain, so it cannot prove
+  this. Collection stays off by default until it passes there, then in a pilot of about 10 servers.
+
+## Open points
+
+The credential approach, a gMSA with a JEA endpoint on each server, is approved. These points are
+still open. The server list does not depend on them; collection does, so they are settled before its
+pull request.
+
+| Question | Assumed until answered |
+| --- | --- |
+| Are all 800 servers in one Active Directory forest, or in trusted ones? Any DMZ or workgroup servers? | One forest; the others are left out |
+| Can Group Policy or another tool put the JEA files on every server? | Yes |
+| Are any servers older than Windows Server 2016? | They appear as *Unknown build* |
+| Is entering the baseline by hand each month acceptable? | Yes; no outbound internet access is added |
+| Is there a test domain, or should one be built? | None; collection stays off until one has proved it |

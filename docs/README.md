@@ -44,6 +44,7 @@ This directory documents the implementation merged through Phase 8, the merged P
 7. [First production automation package](decisions/0007-first-production-automation-package.md)
 8. [Typed durable inventory reporting](decisions/0008-typed-durable-inventory-reporting.md)
 9. [Windows SID identity and trusted approval evidence](decisions/0009-windows-sid-identity-and-trusted-approval-evidence.md)
+10. [Server inventory and patch-level reports from remote servers](decisions/0010-remote-server-inventory-and-patch-reports.md)
 
 ## Deployment status
 

@@ -14,8 +14,8 @@ reports. Development proceeds in this order, one pull request per change:
 | --- | --- | --- |
 | 1 | Accepted one-command test environment with an opt-in end-to-end inventory job; Pester in CI | Complete |
 | 2 | Installers that lock down their directories and are covered by tests | Complete |
-| 3 | Portal job list, Workers page, and dashboard | In review |
-| 4 | Server inventory and patch-level report against remote servers | Planned; design approval, including credential handling, comes before code |
+| 3 | Portal job list, Workers page, and dashboard | Complete |
+| 4 | Server inventory and patch-level report against remote servers | In progress; design accepted in [ADR 0010](decisions/0010-remote-server-inventory-and-patch-reports.md) |
 
 This work does not wait for Phases 9B–11. Those phases still gate every production deployment, and
 each production release must validate the capabilities it contains.
@@ -24,13 +24,15 @@ each production release must validate the capabilities it contains.
 
 Windows Script Runner currently supports one reviewed, hash-pinned, local-only, parameterless,
 ReadOnly/DryRun automation package: `windows.local-host-inventory` version `1.0.0`. Step 4 above
-broadens that boundary to remote, read-only collection once its design is approved. Until then, no
-remote target or credential capability exists.
+broadens that boundary to remote, read-only collection in four pull requests: server list, collection,
+patch report, then schedule and retention. Until collection merges, no remote target or credential
+capability exists.
 
 Status meanings:
 
 - **Complete** — merged and validated for the implemented scope.
 - **In review** — implemented and waiting for its pull request to merge.
+- **In progress** — some of its pull requests have merged or are open.
 - **Planned** — agreed scope that has not started.
 - **Blocked** — waits for the preceding milestone or an unmet external prerequisite.
 - **Unscheduled** — a possible future capability, not a commitment.
