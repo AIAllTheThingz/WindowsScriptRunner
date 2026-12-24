@@ -14,7 +14,7 @@ Describe 'Install-ServerPrerequisites' {
         function Get-KdsRootKey { [CmdletBinding()] param() }
         function Add-KdsRootKey { [CmdletBinding()] param([switch]$EffectiveImmediately) }
         function New-ScheduledTaskAction { param($Execute, $Argument) "$Execute $Argument" }
-        function New-ScheduledTaskSettingsSet { param($ExecutionTimeLimit) }
+        function New-ScheduledTaskSettingsSet { param($ExecutionTimeLimit, [switch]$AllowStartIfOnBatteries, [switch]$DontStopIfGoingOnBatteries) }
         function Register-ScheduledTask { [CmdletBinding()] param($TaskName, $User, $RunLevel, $Action, $Settings) }
         function Start-ScheduledTask { [CmdletBinding()] param($TaskName) }
         function Get-ScheduledTaskInfo { [CmdletBinding()] param($TaskName) }
@@ -170,8 +170,12 @@ Describe 'Install-ServerPrerequisites' {
         Mock Get-ScheduledTaskInfo { [pscustomobject]@{ LastTaskResult = $polls.Dequeue() } }
         Mock Unregister-ScheduledTask { }
 
-        $run = { $null = & $installer Sql -SqlSetupPath $sqlSetup -AcceptSqlServerLicense @quiet }
-        if ($Message) { $run | Should -Throw $Message } else { & $run }
+        Push-Location $TestDrive
+        try {
+            $run = { $null = & $installer Sql -SqlSetupPath .\setup.exe -AcceptSqlServerLicense @quiet }
+            if ($Message) { $run | Should -Throw $Message } else { & $run }
+        }
+        finally { Pop-Location }
 
         $server.Started | Should -BeNullOrEmpty
         Should -Invoke Register-ScheduledTask -Times 1 -Exactly -ParameterFilter { $User -eq 'SYSTEM' -and $Action -like "$sqlSetup /Q *" }

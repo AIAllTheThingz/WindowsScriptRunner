@@ -74,7 +74,8 @@ function Start-AsSystem {
     $task = "WSR-Setup-$([guid]::NewGuid())"
     $null = Register-ScheduledTask -TaskName $task -User 'SYSTEM' -RunLevel Highest -ErrorAction Stop `
         -Action (New-ScheduledTaskAction -Execute $Path -Argument $Arguments) `
-        -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Hours 2))
+        -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Hours 2) `
+            -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries)
     try {
         Start-ScheduledTask -TaskName $task -ErrorAction Stop
         do {
@@ -93,6 +94,8 @@ function Start-AsSystem {
 function Invoke-SignedInstaller {
     param([string]$Path, [string]$Arguments, [switch]$NeedsLocalLogon)
 
+    # A scheduled task does not know this session's folder or drives.
+    $Path = (Resolve-Path -LiteralPath $Path).ProviderPath
     $signature = Get-AuthenticodeSignature -LiteralPath $Path
     if ($signature.Status -ne 'Valid' -or
         $signature.SignerCertificate.Subject -notmatch '(^|, )O=Microsoft Corporation(,|$)') {
