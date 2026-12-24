@@ -4,6 +4,24 @@ The newest entries come first, followed by the history by phase. Each entry desc
 date and is not updated later. Undated entries are from 2026-07-28. Unless otherwise noted, commands ran from
 the repository root.
 
+## Portal in a browser in a test domain
+
+Validation date: 2026-12-24, America/Chicago. Source: the portal from the
+[rehearsal below](#rehearsal-of-the-current-version-in-a-test-domain). A person opened its start page in Microsoft Edge on a
+domain server, once for each kind of user.
+
+| User | Menu besides Dashboard, Jobs, Collections, Reports and Sign out | Jobs on the dashboard |
+| --- | --- | --- |
+| No role | Nothing more | None |
+| Operator | Workers | Only the 8 they requested |
+| Report reader | Workers, Patch report | All 64 |
+| Administrator | Workers, Patch report, Approvals, Administration | All 64 |
+
+This agrees with the [authorization matrix](authorization-matrix.md). Edge marked the site as not secure, because the
+certificate is a self-signed test certificate.
+
+Not run: the other pages in a browser, the approver role, a certificate from a certificate authority, and other browsers.
+
 ## Rehearsal of the current version in a test domain
 
 Validation date: 2026-12-24, America/Chicago. Source: `main` at `786bd0d` plus the two IIS script fixes below, in the
