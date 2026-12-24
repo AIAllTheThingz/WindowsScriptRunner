@@ -1,7 +1,7 @@
 # Windows Script Runner roadmap
 
 This is the single source of truth for project status and execution order. Its direction was reset on
-2026-12-21. It was last reconciled on 2026-12-23 against `main` at `3dd657b` (PR #27) and the open PR #28.
+2026-12-21. It was last reconciled on 2026-12-24 against `main` at `b268346` (PR #28).
 
 ## Direction
 
@@ -21,8 +21,8 @@ Step 4 is delivered in four pull requests:
 | Part | Outcome | Status |
 | --- | --- | --- |
 | 1 | Server list with CSV import and audit | Complete ([PR #25](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/25)) |
-| 2 | Read-only collection through a restricted endpoint on each server | In review ([PR #28](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/28)); passed in a test domain |
-| 3 | Patch report: baselines, report page, and CSV download | Planned |
+| 2 | Read-only collection through a restricted endpoint on each server | Complete ([PR #28](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/28)); passed in a test domain, off by default until the pilot |
+| 3 | Patch report: baselines, report page, and CSV download | In review |
 | 4 | Nightly schedule and data retention | Planned |
 
 [`Install-ServerPrerequisites.ps1`](../PSScripts/Install-ServerPrerequisites.ps1) ([PR #26](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/26),
@@ -69,8 +69,8 @@ IIS/Hosting Bundle preflight, certificate and SNI verification, backup verificat
 authenticated fixed Local Host Inventory request path. [PR #18](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/18) added Windows CI and made the
 Worker survive SQL Server outages. [PR #20](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/20) made the Administration page enforce its policy.
 
-The current validation record is 867 .NET tests and 104 Pester tests passed, with 0 failed and 0 skipped,
-in Windows CI for PR #28; see the [validation report](validation-report.md).
+The current validation record is 867 .NET tests and 124 Pester tests passed, with 0 failed and 0 skipped,
+in Windows CI for `main` at `b268346`; see the [validation report](validation-report.md).
 
 The Phase 9 foundation is implemented, but it is not production-readiness evidence.
 No representative Windows Server/IIS deployment, production SQL rollout, or production use is

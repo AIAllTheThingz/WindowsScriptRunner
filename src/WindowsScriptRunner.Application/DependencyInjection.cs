@@ -52,6 +52,9 @@ public static class DependencyInjection
         services.AddTransient<AddServerHandler>();
         services.AddTransient<UpdateServerHandler>();
         services.AddTransient<ImportServersHandler>();
+        services.AddTransient<AddPatchBaselineHandler>();
+        services.AddTransient<UpdatePatchBaselineHandler>();
+        services.AddTransient<GetPatchReportHandler>();
         services.AddTransient<RequestServerCollectionHandler>();
         return services;
     }

@@ -88,6 +88,8 @@ public interface IPortalOverviewReader
         int skip,
         int maximumCount,
         CancellationToken cancellationToken);
+    /// <summary>Every enabled server by name, because the totals and the download of the patch report need them all.</summary>
+    Task<IReadOnlyList<ServerPatchStateResponse>> ListPatchStatesAsync(CancellationToken cancellationToken);
 }
 
 public interface IScriptDefinitionRepository
@@ -127,6 +129,14 @@ public interface IManagedServerRepository
         CancellationToken cancellationToken);
     Task AddAsync(ManagedServer server, CancellationToken cancellationToken);
     Task UpdateAsync(ManagedServer server, CancellationToken cancellationToken);
+}
+
+public interface IPatchBaselineRepository
+{
+    Task<PatchBaseline?> GetByBuildAsync(int build, CancellationToken cancellationToken);
+    Task<IReadOnlyList<PatchBaseline>> ListAsync(CancellationToken cancellationToken);
+    Task AddAsync(PatchBaseline baseline, CancellationToken cancellationToken);
+    Task UpdateAsync(PatchBaseline baseline, CancellationToken cancellationToken);
 }
 
 public interface IServerCollectionRepository

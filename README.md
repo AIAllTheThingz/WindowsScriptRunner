@@ -12,15 +12,15 @@ The solution includes:
 - an isolated PowerShell 7 child-process boundary;
 - two reviewed, hash-pinned production packages, `windows.local-host-inventory` and `windows.remote-server-inventory`, both version `1.0.0`;
 - strict Local Host Inventory parsing with immutable typed report persistence;
-- a server list with CSV import, and read-only inventory collection from those servers, off by default and not yet validated in a domain;
-- a Negotiate-protected Razor Pages portal with SID-based authorization, a dashboard, job list, Workers page, server list, collection results, safe typed inventory views, and trusted approval/rejection workflow; and
+- a server list with CSV import, read-only inventory collection from those servers, off by default, and a patch report that compares each server with a baseline;
+- a Negotiate-protected Razor Pages portal with SID-based authorization, a dashboard, job list, Workers page, server list, collection results, patch report, safe typed inventory views, and trusted approval/rejection workflow; and
 - installers for IIS, the Worker service, SQL migrations, the reviewed packages and the inventory endpoint, plus a prerequisites script for each server role.
 
 The local inventory package is ReadOnly, local-only, parameterless, and DryRun-only. Its successful result is validated against the exact schema and stored as one typed SQL report in the same transaction that completes the job, removes the lease, and records bounded audit metadata. Raw stdout, stderr, and arbitrary JSON are not persisted.
 
 The remote package is also ReadOnly and DryRun-only. It takes one argument, the server name, and signs in with Kerberos as the Worker's service account. Each server is its own job, and its typed result or failure reason is stored in the transaction that ends that job.
 
-Phases 1–8, the Phase 9 deployment tooling, the server list and the prerequisites script are merged into `main`. Collection is in [PR #28](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/28). The patch-level report and the nightly schedule have not started; see the [roadmap](docs/roadmap.md). Representative-environment validation, backup/restore and rollback rehearsal, operational ownership, and production approval remain open Phase 9 work. No production rollout is claimed.
+Phases 1–8, the Phase 9 deployment tooling, the server list, collection and the prerequisites script are merged into `main`. Collection [passed in a test domain](docs/validation-report.md#server-collection-in-a-test-domain) and stays off until a pilot of about 10 servers. The patch report is in review and the nightly schedule has not started; see the [roadmap](docs/roadmap.md). Representative-environment validation, backup/restore and rollback rehearsal, operational ownership, and production approval remain open Phase 9 work. No production rollout is claimed.
 
 ## Solution structure
 

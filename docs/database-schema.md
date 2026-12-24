@@ -1,6 +1,6 @@
 # Database schema
 
-The current schema includes the initial aggregate model, durable worker leases, the typed Local Host Inventory report, accepted DryRun evidence, the server list, and server collection results. It is created by six migrations; see [database migrations](database-migrations.md).
+The current schema includes the initial aggregate model, durable worker leases, the typed Local Host Inventory report, accepted DryRun evidence, the server list, server collection results, and patch baselines. It is created by seven migrations; see [database migrations](database-migrations.md).
 
 No table stores a Web identity, session, role, or approval fingerprint. Authenticated SID mapping and approval fingerprints are calculated from the Windows token and trusted persisted state, including the DryRun evidence columns of `wsr.Jobs`.
 
@@ -14,6 +14,7 @@ The initial migration creates the `wsr` schema and uses `wsr.__EFMigrationsHisto
 - `CredentialReferences`
 - `Servers`, the managed server list, unique by lower-case full DNS name
 - `ServerCollections`, one row for each server in a collection run, keyed by its job; check constraints allow a complete result, a failure reason, or neither
+- `PatchBaselines`, the lowest acceptable update revision for each Windows build
 - append-only `AuditEvents` with `AuditEventProperties`
 
 Foreign keys preserve aggregate ownership and use explicit delete behavior. Script-to-version, version-to-child, job-to-child, worker-to-capability, and audit-to-property relationships cascade only within their aggregate. Jobs use a composite `(ScriptDefinitionId, ScriptVersionId)` foreign key to ensure the pinned version belongs to the pinned script. Job-to-script, job-to-version, and execution-to-worker relationships use `NO ACTION`, so historical jobs cannot disappear through cross-aggregate deletion.
@@ -53,3 +54,5 @@ The primary key is deterministic. Unique indexes on `(JobId, PackageId, SchemaVe
 `wsr.Servers` stores the full DNS name (at most 253 characters, unique through `UX_Servers_Name`), environment, owner, enabled flag, created and updated times, and a `rowversion`. `LastCollectionJobId` is empty or points to the server's newest collection job. Because a request changes this column, two requests at the same moment cannot both collect from one server.
 
 `wsr.ServerCollections` has one row for each collection job, keyed by `JobId`, with `RunId`, `ServerId`, and either nothing yet, a failure reason, or the complete typed inventory: collection time, Windows name and edition, build, revision, last update date, last start, and pending restart. `CK_ServerCollections_RunId`, `CK_ServerCollections_Failure`, and `CK_ServerCollections_Inventory` enforce this. Indexes cover `RunId` and `ServerId`. The foreign keys use `NO ACTION`. The rejected answer of a server is never stored.
+
+`wsr.PatchBaselines` has one row for each Windows build, keyed by `Build`, with the lowest acceptable `Revision`, the `ReleaseDate` of that update, the updated time, and a `rowversion`. `CK_PatchBaselines_Numbers` requires a positive build and a revision of 0 or more. The patch report is calculated when it is opened and is not stored.

@@ -543,6 +543,21 @@ internal sealed class ServerCollectionConfiguration : IEntityTypeConfiguration<S
     }
 }
 
+internal sealed class PatchBaselineConfiguration : IEntityTypeConfiguration<PatchBaselineEntity>
+{
+    public void Configure(EntityTypeBuilder<PatchBaselineEntity> builder)
+    {
+        builder.ToTable(
+            "PatchBaselines",
+            "wsr",
+            table => table.HasCheckConstraint("CK_PatchBaselines_Numbers", "[Build] > 0 AND [Revision] >= 0"));
+        builder.HasKey(entity => entity.Build);
+        builder.Property(entity => entity.Build).ValueGeneratedNever();
+        builder.Property(entity => entity.UpdatedUtc).HasColumnType("datetimeoffset(7)");
+        builder.Property(entity => entity.RowVersion).IsRowVersion().IsConcurrencyToken();
+    }
+}
+
 internal sealed class WorkerCapabilityConfiguration : IEntityTypeConfiguration<WorkerCapabilityEntity>
 {
     public void Configure(EntityTypeBuilder<WorkerCapabilityEntity> builder)

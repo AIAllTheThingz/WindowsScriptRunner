@@ -9,6 +9,7 @@ It owns:
 - the Job aggregate, targets, explicit parameter bindings, policy snapshots, approvals, executions, status transitions, and fenced leases;
 - Worker nodes and capabilities;
 - `ManagedServer`, one entry in the server list, whose `ServerName` accepts only full DNS names;
+- `PatchBaseline`, the lowest acceptable update revision of one Windows build;
 - credential references that contain no raw credential material;
 - bounded audit events; and
 - the immutable `JobReport` envelope with typed `LocalHostInventoryReportPayload`.

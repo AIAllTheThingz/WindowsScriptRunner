@@ -407,6 +407,176 @@ public sealed class PortalWebFlowTests
         Assert.Empty(factory.State.Servers);
     }
 
+    [Theory]
+    [InlineData("/Administration/PatchBaselines")]
+    [InlineData("/Administration/PatchBaselines/Edit")]
+    [InlineData("/Administration/PatchBaselines/Edit/20348")]
+    public async Task PatchBaselinesRequireAnAdministratorAndAntiforgery(string path)
+    {
+        using var factory = new PortalWebApplicationFactory();
+        using var client = factory.CreateClient();
+        factory.State.Baselines.Add(new PatchBaseline(20348, 5700, new DateOnly(2026, 7, 14), factory.State.Job.CreatedUtc));
+        const string otherGroups = $"{OperatorGroupSid}|{ReportReaderGroupSid}|{ApproverGroupSid}";
+        var form = new Dictionary<string, string>
+        {
+            ["Build"] = "17763",
+            ["Revision"] = "1",
+            ["ReleaseDate"] = "2026-07-14",
+            ["ExpectedUpdatedUtc"] = factory.State.Job.CreatedUtc.ToString("O"),
+        };
+
+        foreach (var method in new[] { HttpMethod.Get, HttpMethod.Post })
+        {
+            Assert.Equal(
+                HttpStatusCode.Unauthorized,
+                (await client.SendAsync(new HttpRequestMessage(method, path))).StatusCode);
+            Assert.Equal(
+                HttpStatusCode.Forbidden,
+                (await SendAsAsync(client, method, path, RequesterSid, otherGroups, form)).StatusCode);
+        }
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await SendAsAsync(client, HttpMethod.Get, path, RequesterSid, AdministratorGroupSid)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await SendAsAsync(client, HttpMethod.Post, path, RequesterSid, AdministratorGroupSid, form)).StatusCode);
+        Assert.Equal(0, factory.State.CommitCount);
+        Assert.Equal(5700, Assert.Single(factory.State.Baselines).Revision);
+    }
+
+    [Fact]
+    public async Task AdministratorAddsAndEditsPatchBaselines()
+    {
+        using var factory = new PortalWebApplicationFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        const string editPath = "/Administration/PatchBaselines/Edit";
+        Task<HttpResponseMessage> GetAsync(string path) =>
+            SendAsAsync(client, HttpMethod.Get, path, RequesterSid, AdministratorGroupSid);
+        var token = ExtractAntiforgeryToken(await (await GetAsync(editPath)).Content.ReadAsStringAsync());
+        Task<HttpResponseMessage> SaveAsync(string path, string revision, string released, string expected = "") =>
+            SendAsAsync(client, HttpMethod.Post, path, RequesterSid, AdministratorGroupSid, new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = token,
+                ["Build"] = "20348",
+                ["Revision"] = revision,
+                ["ReleaseDate"] = released,
+                ["ExpectedUpdatedUtc"] = expected.Length > 0 ? expected : "2026-01-01T00:00:00Z",
+            });
+
+        var empty = await SaveAsync(editPath, "", "");
+        var future = await SaveAsync(editPath, "5700", "2026-08-02");
+        var added = await SaveAsync(editPath, "5700", "2026-07-14");
+        var baseline = Assert.Single(factory.State.Baselines);
+        var path = $"{editPath}/20348";
+        var opened = await (await GetAsync(path)).Content.ReadAsStringAsync();
+        var stale = await SaveAsync(path, "5800", "2026-07-28");
+        var edited = await SaveAsync(path, "5800", "2026-07-28", baseline.UpdatedUtc.ToString("O"));
+        var list = await (await GetAsync("/Administration/PatchBaselines")).Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
+        Assert.Contains("Revision must be a number", await empty.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.BadRequest, future.StatusCode);
+        Assert.Contains("Release date must be a day", await future.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Found, added.StatusCode);
+        Assert.Contains("readonly", opened, StringComparison.Ordinal);
+        Assert.Matches("<input[^>]*type=\"date\"[^>]*value=\"2026-07-14\"", opened);
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        Assert.Equal(HttpStatusCode.Found, edited.StatusCode);
+        Assert.Equal((5800, new DateOnly(2026, 7, 28)), (baseline.Revision, baseline.ReleaseDate));
+        Assert.Contains("2026-07-28", list, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.NotFound, (await GetAsync($"{editPath}/1")).StatusCode);
+        Assert.Equal((2, 2), (factory.State.AuditCount, factory.State.CommitCount));
+    }
+
+    [Theory]
+    [InlineData("/Reports/Patches")]
+    [InlineData("/Reports/Patches?handler=Csv")]
+    public async Task PatchReportIsOnlyForReportReadersApproversAndAdministrators(string path)
+    {
+        using var factory = new PortalWebApplicationFactory();
+        using var client = factory.CreateClient();
+        async Task<bool> SeesLinkAsync(string? group) =>
+            (await (await SendAsAsync(client, HttpMethod.Get, "/", RequesterSid, group)).Content.ReadAsStringAsync())
+            .Contains("href=\"/Reports/Patches\"", StringComparison.Ordinal);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(path)).StatusCode);
+        foreach (var group in new[] { null, OperatorGroupSid })
+        {
+            Assert.Equal(
+                HttpStatusCode.Forbidden,
+                (await SendAsAsync(client, HttpMethod.Get, path, RequesterSid, group)).StatusCode);
+            Assert.False(await SeesLinkAsync(group));
+        }
+
+        foreach (var group in new[] { ReportReaderGroupSid, ApproverGroupSid, AdministratorGroupSid })
+        {
+            Assert.Equal(
+                HttpStatusCode.OK,
+                (await SendAsAsync(client, HttpMethod.Get, path, RequesterSid, group)).StatusCode);
+            Assert.True(await SeesLinkAsync(group));
+        }
+    }
+
+    [Fact]
+    public async Task PatchReportShowsTotalsFiltersPagesAndDownloads()
+    {
+        using var factory = new PortalWebApplicationFactory();
+        using var client = factory.CreateClient();
+        var now = new DateTimeOffset(2026, 8, 1, 13, 0, 0, TimeSpan.Zero);
+        factory.State.Baselines.Add(new PatchBaseline(20348, 5700, new DateOnly(2026, 7, 14), now));
+        factory.State.PatchStates.AddRange(
+        [
+            new("behind.contoso.com", "Production", "Web team", now, "<b>=Windows</b>", 20348, 5699, true),
+            new("current.contoso.com", "production", "Data team", now, "Windows", 20348, 5700, false),
+            new("old.contoso.com", "Test", "Web team", now, "Windows", 9600, 1, false),
+            new("silent.contoso.com", "Test", "Web team", null, null, null, null, null),
+            .. Enumerable.Range(1, 60).Select(number => new ServerPatchStateResponse(
+                $"many{number:D2}.contoso.com", "Lab", "=1+1", now, "Windows", 20348, 5700, false)),
+        ]);
+        async Task<string> GetAsync(string query, string path = "/Reports/Patches") =>
+            await (await SendAsAsync(client, HttpMethod.Get, path + query, OtherUserSid, ReportReaderGroupSid))
+                .Content.ReadAsStringAsync();
+        static int[] Totals(string markup) =>
+            [.. Regex.Matches(markup, "<dd>(\\d+)</dd>").Select(match => int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture))];
+        static int Rows(string markup) => Regex.Count(markup, "<td>[a-z0-9]+\\.contoso\\.com</td>");
+
+        var all = await GetAsync("");
+        Assert.Equal([64, 61, 1, 1, 1], Totals(all));
+        Assert.Equal((50, 14), (Rows(all), Rows(await GetAsync("?PageNumber=2"))));
+        Assert.Contains("&lt;b&gt;=Windows&lt;/b&gt;", all, StringComparison.Ordinal);
+
+        var production = await GetAsync("?Environment=Production&Result=Behind");
+        Assert.Equal([2, 1, 1, 0, 0], Totals(production));
+        Assert.Equal(1, Rows(production));
+        Assert.Matches("<td>Behind \\(18 days\\)</td>\\s*<td>Yes</td>", production);
+        Assert.Matches("<option[^>]*selected[^>]*>Production</option>", production);
+        Assert.Contains("handler=Csv", production, StringComparison.Ordinal);
+        var web = await GetAsync("?Environment=Test&Owner=Web%20team");
+        Assert.Equal([2, 0, 0, 1, 1], Totals(web));
+        Assert.Contains("<td>Unknown build</td>", web, StringComparison.Ordinal);
+        Assert.Contains("<td>No recent data</td>", web, StringComparison.Ordinal);
+        Assert.Contains("No servers to show.", await GetAsync("?Owner=Nobody"), StringComparison.Ordinal);
+
+        foreach (var invalid in new[] { "?Result=Unknown", "?Result=9", "?PageNumber=0", "?handler=Csv&Result=9" })
+        {
+            Assert.Equal(
+                HttpStatusCode.BadRequest,
+                (await SendAsAsync(client, HttpMethod.Get, "/Reports/Patches" + invalid, OtherUserSid, ReportReaderGroupSid)).StatusCode);
+        }
+
+        var download = await SendAsAsync(
+            client, HttpMethod.Get, "/Reports/Patches?handler=Csv&Environment=Lab", OtherUserSid, ReportReaderGroupSid);
+        var bytes = await download.Content.ReadAsByteArrayAsync();
+        var lines = System.Text.Encoding.UTF8.GetString(bytes)
+            .Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal("text/csv", download.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("patch-report.csv", download.Content.Headers.ContentDisposition!.FileName);
+        Assert.Equal([0xEF, 0xBB, 0xBF], bytes[..3]);
+        Assert.Equal(61, lines.Length);
+        Assert.StartsWith("\"many01.contoso.com\",\"Lab\",\"'=1+1\",\"Current\"", lines[1], StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task OperatorCollectsServerInventoryAndOnlyAllowedUsersSeeIt()
     {
@@ -1023,6 +1193,7 @@ public sealed class PortalWebFlowTests
                 services.RemoveAll<IWorkerNodeRepository>();
                 services.RemoveAll<IManagedServerRepository>();
                 services.RemoveAll<IServerCollectionRepository>();
+                services.RemoveAll<IPatchBaselineRepository>();
                 services.RemoveAll<IAuditWriter>();
                 services.RemoveAll<IUnitOfWork>();
                 services.RemoveAll<IWorkerCoordinationClock>();
@@ -1039,6 +1210,7 @@ public sealed class PortalWebFlowTests
                 services.AddScoped<IWorkerNodeRepository, PortalWorkerRepository>();
                 services.AddScoped<IManagedServerRepository, PortalServerRepository>();
                 services.AddScoped<IServerCollectionRepository, PortalServerCollectionRepository>();
+                services.AddScoped<IPatchBaselineRepository, PortalPatchBaselineRepository>();
                 services.AddScoped<IAuditWriter, PortalAuditWriter>();
                 services.AddScoped<IUnitOfWork, PortalUnitOfWork>();
                 services.AddSingleton<IWorkerCoordinationClock, PortalClock>();
@@ -1143,6 +1315,8 @@ public sealed class PortalWebFlowTests
         internal UserIdentity OtherRequester { get; }
         internal string SecureReference { get; }
         internal List<ManagedServer> Servers { get; } = [];
+        internal List<PatchBaseline> Baselines { get; } = [];
+        internal List<ServerPatchStateResponse> PatchStates { get; } = [];
         internal Guid? CollectionRunId { get; set; }
         internal int AuditCount { get; set; }
         internal int CommitCount { get; set; }
@@ -1495,6 +1669,9 @@ public sealed class PortalWebFlowTests
             ]);
         }
 
+        public Task<IReadOnlyList<ServerPatchStateResponse>> ListPatchStatesAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ServerPatchStateResponse>>(state.PatchStates);
+
         private bool IsVisible(UserIdentity? requester) =>
             state.CollectionRunId is not null &&
             (requester is null || requester == state.RequestedJob!.RequestedBy);
@@ -1543,6 +1720,23 @@ public sealed class PortalWebFlowTests
             JobId jobId,
             ServerCollectionFailure failure,
             CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    private sealed class PortalPatchBaselineRepository(PortalState state) : IPatchBaselineRepository
+    {
+        public Task<PatchBaseline?> GetByBuildAsync(int build, CancellationToken cancellationToken) =>
+            Task.FromResult(state.Baselines.SingleOrDefault(baseline => baseline.Build == build));
+
+        public Task<IReadOnlyList<PatchBaseline>> ListAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<PatchBaseline>>(state.Baselines);
+
+        public Task AddAsync(PatchBaseline baseline, CancellationToken cancellationToken)
+        {
+            state.Baselines.Add(baseline);
+            return Task.CompletedTask;
+        }
+
+        public Task UpdateAsync(PatchBaseline baseline, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private sealed class PortalServerRepository(PortalState state) : IManagedServerRepository

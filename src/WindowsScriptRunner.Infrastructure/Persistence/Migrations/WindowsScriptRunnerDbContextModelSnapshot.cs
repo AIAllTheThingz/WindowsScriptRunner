@@ -664,6 +664,34 @@ namespace WindowsScriptRunner.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("WindowsScriptRunner.Infrastructure.Persistence.Entities.PatchBaselineEntity", b =>
+                {
+                    b.Property<int>("Build")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("ReleaseDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.HasKey("Build");
+
+                    b.ToTable("PatchBaselines", "wsr", t =>
+                        {
+                            t.HasCheckConstraint("CK_PatchBaselines_Numbers", "[Build] > 0 AND [Revision] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("WindowsScriptRunner.Infrastructure.Persistence.Entities.ScriptDefinitionEntity", b =>
                 {
                     b.Property<Guid>("Id")

@@ -1,0 +1,117 @@
+@page
+@model WindowsScriptRunner.Web.Pages.Reports.PatchesModel
+@using WindowsScriptRunner.Application.Servers
+@using WindowsScriptRunner.Domain
+@{
+    ViewData["Title"] = "Patch report";
+}
+
+<h1>Patch report</h1>
+<p>The last successful collection of each enabled server, compared with the baseline for its Windows build. Only the Windows patch level is compared, not SQL Server or other products.</p>
+
+<form method="get" class="mb-3">
+    <div class="row g-3">
+        <div class="col-md">
+            <label asp-for="Result">Result</label>
+            <select asp-for="Result" class="form-select">
+                <option value="">All</option>
+                @foreach (var result in Enum.GetValues<PatchResult>())
+                {
+                    <option value="@result">@PatchReport.Describe(result)</option>
+                }
+            </select>
+        </div>
+        <div class="col-md">
+            <label asp-for="Environment">Environment</label>
+            <select asp-for="Environment" class="form-select">
+                <option value="">All</option>
+                @foreach (var environment in Model.Environments)
+                {
+                    <option value="@environment">@environment</option>
+                }
+            </select>
+        </div>
+        <div class="col-md">
+            <label asp-for="Owner">Owner</label>
+            <select asp-for="Owner" class="form-select">
+                <option value="">All</option>
+                @foreach (var owner in Model.Owners)
+                {
+                    <option value="@owner">@owner</option>
+                }
+            </select>
+        </div>
+    </div>
+    <button type="submit" class="btn btn-primary mt-2">Filter</button>
+    <a class="btn btn-outline-primary mt-2" asp-page="/Reports/Patches" asp-page-handler="Csv" asp-route-Result="@Model.Result" asp-route-Environment="@Model.Environment" asp-route-Owner="@Model.Owner">Download CSV</a>
+</form>
+
+<h2>Totals</h2>
+<p>These count the selected environment and owner, whatever result is selected.</p>
+<dl class="row row-cols-2 row-cols-lg-5 g-3">
+    <div class="col"><div class="stat-tile"><dt>Servers</dt><dd>@Model.Totals.Values.Sum()</dd></div></div>
+    @foreach (var (result, count) in Model.Totals)
+    {
+        <div class="col"><div class="stat-tile"><dt>@PatchReport.Describe(result)</dt><dd>@count</dd></div></div>
+    }
+</dl>
+
+<h2>Servers</h2>
+@if (Model.Items.Count == 0)
+{
+    <p>No servers to show.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Server</th>
+                    <th scope="col">Environment</th>
+                    <th scope="col">Owner</th>
+                    <th scope="col">Result</th>
+                    <th scope="col">Restart pending</th>
+                    <th scope="col">Windows</th>
+                    <th scope="col">Build</th>
+                    <th scope="col">Baseline</th>
+                    <th scope="col">Collected (UTC)</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var item in Model.Items)
+            {
+                <tr>
+                    <td>@item.Server.ServerName</td>
+                    <td>@item.Server.Environment</td>
+                    <td>@item.Server.Owner</td>
+                    <td>@PatchesModel.DescribeResult(item)</td>
+                    @if (item.Server.CollectedUtc is null)
+                    {
+                        <td colspan="4"></td>
+                    }
+                    else
+                    {
+                        <td>@(item.Server.RestartPending == true ? "Yes" : "No")</td>
+                        <td>@item.Server.OsName</td>
+                        <td>@item.Server.Build.@item.Server.Revision</td>
+                        <td>@(item.Baseline is { } baseline ? $"{baseline.Build}.{baseline.Revision}" : "None")</td>
+                    }
+                    <td>@PortalOverview.FormatUtc(item.Server.CollectedUtc)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}
+
+<nav aria-label="Server pages">
+    @if (Model.PageNumber > 1)
+    {
+        <a asp-page="/Reports/Patches" asp-route-Result="@Model.Result" asp-route-Environment="@Model.Environment" asp-route-Owner="@Model.Owner" asp-route-PageNumber="@(Model.PageNumber - 1)">Previous servers</a>
+    }
+    @if (Model.HasNextPage)
+    {
+        <a asp-page="/Reports/Patches" asp-route-Result="@Model.Result" asp-route-Environment="@Model.Environment" asp-route-Owner="@Model.Owner" asp-route-PageNumber="@(Model.PageNumber + 1)">Next servers</a>
+    }
+</nav>

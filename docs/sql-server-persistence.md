@@ -1,6 +1,6 @@
 # SQL Server persistence
 
-`WindowsScriptRunner.Infrastructure` implements the Application persistence contracts with EF Core and SQL Server. The schema currently includes domain aggregates, audit records, durable worker leases, immutable typed job reports, the server list, and server collection results.
+`WindowsScriptRunner.Infrastructure` implements the Application persistence contracts with EF Core and SQL Server. The schema currently includes domain aggregates, audit records, durable worker leases, immutable typed job reports, the server list, server collection results, and patch baselines.
 
 ## Configuration
 
@@ -44,7 +44,7 @@ One scoped `WindowsScriptRunnerDbContext` is shared by the repositories, `SqlAud
 
 The reviewed local-host inventory completion stages the typed report, job lifecycle change, lease deletion, and audit event in the same unit of work. Report persistence has no update path. Query reconstruction requires one consistent typed detail row and fails closed on missing, duplicate, or mismatched data. Raw PowerShell stdout and stderr are never stored.
 
-A server collection request stages one job and one collection row for each server and commits them together. Each job later stores its typed result or failure reason with its lifecycle change, lease deletion, and audit event. `SqlPortalOverviewReader` serves the portal lists with bounded, untracked queries.
+A server collection request stages one job and one collection row for each server and commits them together. Each job later stores its typed result or failure reason with its lifecycle change, lease deletion, and audit event. `SqlPortalOverviewReader` serves the portal lists with bounded, untracked queries. For the patch report it reads every enabled server with its last successful answer in one query.
 
 Mutable root rows have SQL Server rowversion tokens. Stale updates and changed validation dependencies become bounded concurrency exceptions. The serializable commit transaction runs inside the configured SQL Server execution strategy. Transient provider failures, including nested retry-exhaustion shapes, are translated without exposing connection strings, SQL text, parameter values, or raw provider messages.
 
@@ -63,4 +63,4 @@ Startup migration is registered behind `Persistence:ApplyMigrationsOnStartup`, w
 
 Tests use `WINDOWSSCRIPTRUNNER_TEST_SQLSERVER` when supplied. Otherwise they use the default SQL Server instance on `localhost`. Every test creates a unique disposable database, applies migrations, and deletes the database afterward. Windows CI sets the variable to SQL Server LocalDB. SQLite and EF InMemory are not used as SQL Server evidence.
 
-Durable polling, fenced claiming, lease recovery, the reviewed PowerShell package, typed local-host inventory reporting, the server list, server collection, and bounded Web-facing queries are implemented. Phase 8 does not persist a Web identity, browser session, role, or approval-fingerprint table; trusted Windows SID mapping and fingerprint calculation occur above this persistence layer. [Migration tooling](../deployment/sql/README.md) and the [recovery procedure](phase-9-deployment.md#native-dba-recovery-and-upgrade-procedure) exist; least-privilege database identities and a rehearsed restore remain Phase 9 work.
+Durable polling, fenced claiming, lease recovery, the reviewed PowerShell package, typed local-host inventory reporting, the server list, server collection, patch baselines, and bounded Web-facing queries are implemented. Phase 8 does not persist a Web identity, browser session, role, or approval-fingerprint table; trusted Windows SID mapping and fingerprint calculation occur above this persistence layer. [Migration tooling](../deployment/sql/README.md) and the [recovery procedure](phase-9-deployment.md#native-dba-recovery-and-upgrade-procedure) exist; least-privilege database identities and a rehearsed restore remain Phase 9 work.

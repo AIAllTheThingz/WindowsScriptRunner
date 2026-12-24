@@ -1,6 +1,6 @@
 # ADR 0010: Server inventory and patch-level reports from remote servers
 
-- Status: Accepted 2026-12-21. The server list and collection are built, and collection passed in a test domain on 2026-12-24.
+- Status: Accepted 2026-12-21. The server list, collection and patch report are built; the nightly schedule is not. Collection passed in a test domain on 2026-12-24.
 - Date: 2026-12-21
 
 ## Context
@@ -123,8 +123,8 @@ made there, and gets its own security review.
 ## Open points
 
 The credential approach, a gMSA with a JEA endpoint on each server, is approved. These points are
-still open. The server list does not depend on them. Collection was built on the assumptions below, so
-confirm them before the pilot.
+still open. The server list does not depend on them. Collection and the patch report were built on the assumptions
+below, so confirm them before the pilot.
 
 | Question | Assumed until answered |
 | --- | --- |

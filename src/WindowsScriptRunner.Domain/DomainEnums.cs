@@ -94,6 +94,15 @@ public enum ServerCollectionFailure
     EndpointMissing,
 }
 
+/// <summary>How the last successful answer of one server compares with the patch baseline of its build.</summary>
+public enum PatchResult
+{
+    Current,
+    Behind,
+    UnknownBuild,
+    NoRecentData,
+}
+
 public enum InventoryOsArchitecture
 {
     X86,

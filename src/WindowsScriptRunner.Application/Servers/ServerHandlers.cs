@@ -127,9 +127,19 @@ internal static class ServerAudit
     public static AuditEvent Updated(
         ManagedServer server,
         Dictionary<string, string> before,
-        UserIdentity actor)
+        UserIdentity actor) =>
+        Create(
+            "ServerUpdated",
+            server,
+            actor,
+            "A server in the server list was changed.",
+            WithPrevious(Describe(server), before));
+
+    /// <summary>Adds the old value of every property that changed.</summary>
+    public static Dictionary<string, string> WithPrevious(
+        Dictionary<string, string> properties,
+        Dictionary<string, string> before)
     {
-        var properties = Describe(server);
         foreach (var (key, value) in before)
         {
             if (properties[key] != value)
@@ -138,7 +148,7 @@ internal static class ServerAudit
             }
         }
 
-        return Create("ServerUpdated", server, actor, "A server in the server list was changed.", properties);
+        return properties;
     }
 
     public static Dictionary<string, string> Describe(ManagedServer server) => new()
