@@ -13,8 +13,11 @@ using WindowsScriptRunner.Reporting;
 
 namespace WindowsScriptRunner.Application.Servers;
 
-/// <summary>A null environment means every enabled server.</summary>
-public sealed record RequestServerCollectionCommand(string? Environment);
+/// <summary>
+/// A null environment means every enabled server. A caller that must not start the same run twice names its
+/// <c>RunId</c>; the second request with that identifier fails with a conflict.
+/// </summary>
+public sealed record RequestServerCollectionCommand(string? Environment, Guid? RunId = null);
 
 /// <summary><c>Skipped</c> counts servers whose previous collection has not finished.</summary>
 public sealed record RequestServerCollectionResult(Guid RunId, int Requested, int Skipped);
@@ -74,7 +77,7 @@ public sealed class RequestServerCollectionHandler(
                     : "Every selected server is already being collected.");
         }
 
-        var runId = Guid.NewGuid();
+        var runId = command.RunId ?? Guid.NewGuid();
         foreach (var (server, abandonedJobId, _) in ready)
         {
             // shortcut: one job at a time takes about 17 seconds for 800 servers, load them together if that becomes common.
@@ -101,7 +104,8 @@ public sealed class RequestServerCollectionHandler(
         var skipped = enabled.Count - ready.Length;
         await auditWriter.WriteAsync(
             new AuditEvent(
-                AuditEventId.New(),
+                // The key of the audit table keeps one run from being saved twice, even after its jobs have finished.
+                new AuditEventId(runId),
                 "ServerCollectionRequested",
                 "ServerCollectionRun",
                 runId.ToString("D"),

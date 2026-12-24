@@ -8,12 +8,14 @@ using WindowsScriptRunner.Application.Exceptions;
 using WindowsScriptRunner.Application.Queue;
 using WindowsScriptRunner.Application.Servers;
 using WindowsScriptRunner.Automation;
+using WindowsScriptRunner.Contracts.Servers;
 using WindowsScriptRunner.Domain;
 using WindowsScriptRunner.Domain.Identifiers;
 using WindowsScriptRunner.Domain.Servers;
 using WindowsScriptRunner.Domain.ValueObjects;
 using WindowsScriptRunner.Domain.Workers;
 using WindowsScriptRunner.Infrastructure;
+using WindowsScriptRunner.Infrastructure.Persistence;
 using WindowsScriptRunner.PowerShell;
 using WindowsScriptRunner.Reporting;
 
@@ -173,6 +175,167 @@ public sealed class ServerCollectionTests
     }
 
     [Fact]
+    public async Task ANightHasOneRunHoweverManyWorkersAsk()
+    {
+        await using var environment = await CollectionEnvironment.CreateAsync();
+        environment.Answer = server => Result(0, Answer(server));
+        await environment.AddServersAsync(
+            [.. Enumerable.Range(1, 20).Select(number => Server($"server{number:D2}.contoso.com"))]);
+
+        var attempts = await Task.WhenAll(Enumerable.Range(1, 4).Select(async _ =>
+        {
+            try
+            {
+                return await environment.RequestNightlyAsync();
+            }
+            catch (Exception exception) when (exception is ApplicationConflictException or ApplicationValidationException)
+            {
+                return null;
+            }
+        }));
+
+        var first = Assert.Single(attempts.OfType<RequestServerCollectionResult>());
+        Assert.Equal((20, 0), (first.Requested, first.Skipped));
+        // A restarted Worker finds the run of this night. The next night waits until its servers are free.
+        Assert.Null(await environment.RequestNightlyAsync());
+        await Assert.ThrowsAsync<ApplicationValidationException>(() => environment.RequestNightlyAsync(daysLater: 1));
+        await environment.RunQueueAsync();
+        Assert.Null(await environment.RequestNightlyAsync());
+        await Assert.ThrowsAsync<ApplicationConflictException>(() => environment.RequestAsync(null, first.RunId));
+        var second = Assert.IsType<RequestServerCollectionResult>(await environment.RequestNightlyAsync(daysLater: 1));
+
+        Assert.NotEqual(first.RunId, second.RunId);
+        await using var context = environment.Database.CreateContext();
+        Assert.Equal(40, await context.ServerCollections.CountAsync());
+        Assert.Equal(40, await context.Jobs.CountAsync());
+        Assert.Equal(
+            new[] { first.RunId, second.RunId }.Order(),
+            (await context.AuditEvents
+                .Where(audit => audit.EventType == "ServerCollectionRequested")
+                .Select(audit => audit.Id)
+                .ToListAsync()).Order());
+    }
+
+    [Fact]
+    public async Task RetentionKeepsWhatIsOpenRecentOrTheLatestOfItsServer()
+    {
+        await using var environment = await CollectionEnvironment.CreateAsync();
+        await environment.AddServersAsync(
+        [
+            Server("dead.contoso.com"),
+            Server("never.contoso.com"),
+            Server("retired.contoso.com"),
+            Server("steady.contoso.com"),
+            Server("stuck.contoso.com"),
+        ]);
+        await using var context = environment.Database.CreateContext();
+        async Task CollectAsync(int daysAgo, params string[] answering)
+        {
+            environment.Answer = server =>
+                answering.Contains(server.Split('.')[0]) ? Result(0, Answer(server)) : Result(10);
+            var run = await environment.RequestAsync(null);
+            await environment.RunQueueAsync();
+            await environment.MoveBackAsync(run.RunId, daysAgo);
+        }
+
+        await CollectAsync(120, "dead", "steady", "stuck");
+        await context.Servers.Where(server => server.Name == "retired.contoso.com")
+            .ExecuteUpdateAsync(update => update.SetProperty(server => server.IsEnabled, false));
+        await CollectAsync(100, "steady", "stuck");
+        await CollectAsync(91, "steady", "stuck");
+        await CollectAsync(89, "steady", "stuck");
+        // An open job is protected by its status alone, even when no server points to it.
+        await context.Jobs
+            .Where(job => context.ServerCollections.Any(item =>
+                item.JobId == job.Id && item.Server.Name == "stuck.contoso.com" && item.CollectedUtc != null))
+            .ExecuteUpdateAsync(update => update.SetProperty(job => job.Status, nameof(JobStatus.DryRunQueued)));
+        await using (var scope = new PersistenceTestScope(environment.Database))
+        {
+            // A job of the other package, finished in July, is not collection data.
+            var version = SqlServerTestData.Version();
+            var script = SqlServerTestData.Script(version);
+            await scope.Scripts.AddAsync(script, CancellationToken.None);
+            await scope.Jobs.AddAsync(SqlServerTestData.CompleteExecuteJob(script, version), CancellationToken.None);
+            await scope.UnitOfWork.CommitAsync(CancellationToken.None);
+        }
+
+        var audits = await context.AuditEvents.CountAsync();
+        var report = await environment.PatchStatesAsync();
+
+        Assert.Equal(0, await environment.DeleteOldAsync(121));
+        Assert.Equal(audits, await context.AuditEvents.CountAsync());
+        Assert.Equal(8, await environment.DeleteOldAsync(90));
+        Assert.Equal(0, await environment.DeleteOldAsync(90));
+
+        var now = DateTimeOffset.UtcNow;
+        Assert.Equal(
+            [
+                ("dead", 89), ("dead", 120), ("never", 89), ("retired", 120), ("steady", 89),
+                ("stuck", 89), ("stuck", 91), ("stuck", 100), ("stuck", 120),
+            ],
+            (await context.ServerCollections
+                .Select(item => new { item.Server.Name, item.Job.UpdatedUtc })
+                .ToListAsync())
+                .Select(item => (item.Name.Split('.')[0], (int)Math.Round((now - item.UpdatedUtc).TotalDays)))
+                .Order());
+        Assert.Equal(report, await environment.PatchStatesAsync());
+        Assert.Equal(10, await context.Jobs.CountAsync());
+        Assert.Equal(10, await context.JobTargets.CountAsync());
+        Assert.Equal(5, await context.Servers.CountAsync());
+        Assert.Equal(audits + 1, await context.AuditEvents.CountAsync());
+        var audit = await context.AuditEvents
+            .Include(item => item.Properties)
+            .SingleAsync(item => item.EventType == "ServerCollectionsDeleted");
+        Assert.Equal(["Deleted", "FinishedBeforeUtc", "RetentionDays"], audit.Properties.Select(item => item.Key).Order());
+        Assert.Equal("8", audit.Properties.Single(item => item.Key == "Deleted").Value);
+        Assert.Equal(
+            new DateTimeOffset(audit.OccurredUtc.UtcDateTime.Date, TimeSpan.Zero).AddDays(-90).ToString("O"),
+            audit.Properties.Single(item => item.Key == "FinishedBeforeUtc").Value);
+    }
+
+    [Fact]
+    public async Task EightHundredServersAreScheduledAndCleanedUpInBatches()
+    {
+        await using var environment = await CollectionEnvironment.CreateAsync();
+        await environment.AddServersAsync(
+            [.. Enumerable.Range(1, 800).Select(number => Server($"server{number:D4}.contoso.com"))]);
+
+        var before = environment.Commands.Count;
+        var first = Assert.IsType<RequestServerCollectionResult>(await environment.RequestNightlyAsync());
+        Assert.Equal(800, first.Requested);
+        // Most of these are batched inserts. One query for each server would make it more than 800.
+        Assert.InRange(environment.Commands.Count - before, 1, 200);
+        await environment.FinishAsync(first.RunId);
+        await environment.MoveBackAsync(first.RunId, 100);
+        var second = Assert.IsType<RequestServerCollectionResult>(await environment.RequestNightlyAsync(daysLater: 1));
+        await environment.FinishAsync(second.RunId);
+
+        // Another Worker that picked the same batch deletes it first; this one changes nothing.
+        await using (var scope = environment.Provider.CreateAsyncScope())
+        {
+            var overtaken = ActivatorUtilities.CreateInstance<DeleteOldServerCollectionsHandler>(
+                scope.ServiceProvider,
+                new OvertakenUnitOfWork(
+                    scope.ServiceProvider.GetRequiredService<IUnitOfWork>(),
+                    async () => Assert.Equal(200, await environment.DeleteOldAsync(90))));
+            await Assert.ThrowsAsync<ApplicationConflictException>(
+                () => overtaken.HandleAsync(90, CancellationToken.None));
+        }
+
+        before = environment.Commands.Count;
+        Assert.Equal(200, await environment.DeleteOldAsync(90));
+        Assert.InRange(environment.Commands.Count - before, 1, 20);
+        Assert.Equal(200, await environment.DeleteOldAsync(90));
+        Assert.Equal(200, await environment.DeleteOldAsync(90));
+        Assert.Equal(0, await environment.DeleteOldAsync(90));
+
+        await using var context = environment.Database.CreateContext();
+        Assert.Equal([second.RunId], await context.ServerCollections.Select(item => item.RunId).Distinct().ToListAsync());
+        Assert.Equal(800, await context.Jobs.CountAsync());
+        Assert.Equal(4, await context.AuditEvents.CountAsync(audit => audit.EventType == "ServerCollectionsDeleted"));
+    }
+
+    [Fact]
     public async Task TheSameJobCannotBeAddedTwice()
     {
         await using var database = await SqlServerDatabase.CreateAsync(applyMigrations: false);
@@ -236,6 +399,11 @@ public sealed class ServerCollectionTests
             false,
             PowerShellTerminationReason.Exited);
 
+    private sealed class FixedClock(DateTimeOffset now) : IWorkerCoordinationClock
+    {
+        public Task<DateTimeOffset> GetUtcNowAsync(CancellationToken cancellationToken) => Task.FromResult(now);
+    }
+
     private sealed class OvertakenUnitOfWork(IUnitOfWork inner, Func<Task> overtake) : IUnitOfWork
     {
         public async Task CommitAsync(CancellationToken cancellationToken)
@@ -271,6 +439,7 @@ public sealed class ServerCollectionTests
             services.AddApplication();
             services.AddWebPortalApplication();
             services.AddInfrastructure(configuration);
+            services.ConfigureDbContext<WindowsScriptRunnerDbContext>(options => options.AddInterceptors(Commands));
             services.AddProductionAutomation(configuration);
             services.AddSingleton<IPowerShellExecutionBoundary>(this);
             services.AddSingleton<ICurrentUser>(this);
@@ -279,6 +448,7 @@ public sealed class ServerCollectionTests
 
         public SqlServerDatabase Database { get; }
         public ServiceProvider Provider { get; }
+        public CommandCounter Commands { get; } = new();
         public List<string> Contacted { get; } = [];
         public Func<string, PowerShellExecutionResult> Answer { get; set; } = _ => throw new NotSupportedException();
         public UserIdentity User => SqlServerTestData.Requester;
@@ -326,11 +496,69 @@ public sealed class ServerCollectionTests
             await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().CommitAsync(CancellationToken.None);
         }
 
-        public async Task<RequestServerCollectionResult> RequestAsync(string? environment)
+        public async Task<RequestServerCollectionResult> RequestAsync(string? environment, Guid? runId = null)
         {
             await using var scope = Provider.CreateAsyncScope();
             return await scope.ServiceProvider.GetRequiredService<RequestServerCollectionHandler>()
-                .HandleAsync(new RequestServerCollectionCommand(environment), CancellationToken.None);
+                .HandleAsync(new RequestServerCollectionCommand(environment, runId), CancellationToken.None);
+        }
+
+        public async Task<RequestServerCollectionResult?> RequestNightlyAsync(int daysLater = 0)
+        {
+            await using var scope = Provider.CreateAsyncScope();
+            return await ActivatorUtilities.CreateInstance<RequestNightlyServerCollectionHandler>(
+                scope.ServiceProvider,
+                new FixedClock(new DateTimeOffset(2026, 12, 24, 9, 0, 0, TimeSpan.Zero).AddDays(daysLater)))
+                .HandleAsync(new TimeOnly(8, 0), CancellationToken.None);
+        }
+
+        public async Task<int> DeleteOldAsync(int retentionDays)
+        {
+            await using var scope = Provider.CreateAsyncScope();
+            return await ActivatorUtilities.CreateInstance<DeleteOldServerCollectionsHandler>(scope.ServiceProvider)
+                .HandleAsync(retentionDays, CancellationToken.None);
+        }
+
+        public async Task<IReadOnlyList<ServerPatchStateResponse>> PatchStatesAsync()
+        {
+            await using var scope = Provider.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<IPortalOverviewReader>()
+                .ListPatchStatesAsync(CancellationToken.None);
+        }
+
+        /// <summary>Completes every job of a run without the queue, which would take minutes for 800 servers.</summary>
+        public async Task FinishAsync(Guid runId)
+        {
+            await using var context = Database.CreateContext();
+            await context.Jobs
+                .Where(job => context.ServerCollections.Any(item => item.JobId == job.Id && item.RunId == runId))
+                .ExecuteUpdateAsync(update => update.SetProperty(job => job.Status, nameof(JobStatus.Completed)));
+            await context.ServerCollections.Where(item => item.RunId == runId).ExecuteUpdateAsync(update => update
+                .SetProperty(item => item.CollectedUtc, DateTimeOffset.UtcNow)
+                .SetProperty(item => item.OsName, "Windows Server")
+                .SetProperty(item => item.OsEdition, "ServerStandard")
+                .SetProperty(item => item.Build, 20348)
+                .SetProperty(item => item.Revision, 5700)
+                .SetProperty(item => item.LastStartUtc, SqlServerTestData.Time)
+                .SetProperty(item => item.RestartPending, false));
+        }
+
+        /// <summary>
+        /// Makes a run look as if it finished some days ago. It was requested 5 days earlier, because age counts from the end.
+        /// </summary>
+        public async Task MoveBackAsync(Guid runId, int days)
+        {
+            await using var context = Database.CreateContext();
+            await context.Jobs
+                .Where(job => context.ServerCollections.Any(item => item.JobId == job.Id && item.RunId == runId))
+                .ExecuteUpdateAsync(update => update
+                    .SetProperty(job => job.CreatedUtc, job => job.CreatedUtc.AddDays(-days - 5))
+                    .SetProperty(job => job.SubmittedUtc, job => job.SubmittedUtc!.Value.AddDays(-days))
+                    .SetProperty(job => job.UpdatedUtc, job => job.UpdatedUtc.AddDays(-days)));
+            await context.ServerCollections
+                .Where(item => item.RunId == runId && item.CollectedUtc != null)
+                .ExecuteUpdateAsync(update => update
+                    .SetProperty(item => item.CollectedUtc, item => item.CollectedUtc!.Value.AddDays(-days)));
         }
 
         public async Task<IReadOnlyList<ClaimedJobWork>> RunQueueAsync()

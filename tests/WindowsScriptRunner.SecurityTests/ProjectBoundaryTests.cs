@@ -611,7 +611,9 @@ public sealed class ProjectBoundaryTests
             [
                 nameof(RemoteServerInventoryPackageOptions.AllowedDomainSuffixes),
                 nameof(RemoteServerInventoryPackageOptions.Enabled),
+                nameof(RemoteServerInventoryPackageOptions.NightlyRunUtc),
                 nameof(RemoteServerInventoryPackageOptions.RegisterOnStartup),
+                nameof(RemoteServerInventoryPackageOptions.RetentionDays),
             ],
             typeof(RemoteServerInventoryPackageOptions).GetProperties()
                 .Select(property => property.Name)

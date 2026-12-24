@@ -26,7 +26,12 @@ public static class DependencyInjection
                 "Package registration requires package enablement.")
             .ValidateOnStart();
         var remoteSection = configuration.GetSection(RemoteServerInventoryPackageOptions.SectionName);
-        services.AddOptions<RemoteServerInventoryPackageOptions>().Bind(remoteSection);
+        services.AddOptions<RemoteServerInventoryPackageOptions>()
+            .Bind(remoteSection)
+            .Validate(
+                options => options.RetentionDays is >= 0 and <= 3650,
+                "RetentionDays must be between 0, which keeps everything, and 3650.")
+            .ValidateOnStart();
 
         var localEnabled = IsEnabled(section);
         var remoteEnabled = IsEnabled(remoteSection);

@@ -10,7 +10,7 @@ Responsibilities include:
 - worker registration, heartbeat, fenced lease, queue, and recovery handlers;
 - audit, clock, authenticated-current-user, trusted fingerprint, repository, and unit-of-work abstractions;
 - package-specific atomic Local Host Inventory report completion and typed report queries; and
-- the server list, its CSV import, server collection requests and results, patch baselines, and the patch report.
+- the server list, its CSV import, server collection requests, results, schedule and retention, patch baselines, and the patch report.
 
 Handlers validate before staging mutations, write only bounded non-sensitive audit metadata, and commit through `IUnitOfWork`. Sensitive parameter classification comes from the pinned immutable `ScriptParameterDefinition`, never from stored job bindings.
 
@@ -19,6 +19,8 @@ Handlers validate before staging mutations, write only bounded non-sensitive aud
 `GetLocalHostInventoryReportHandler` retrieves one report by report ID or job ID and maps it to the immutable Contracts DTO. Bounded report and awaiting-approval queries return 1–100 rows to the protected Web adapter. `IPortalOverviewReader` serves the paged portal lists. There is no generic repository, raw output query, or persistence bypass.
 
 `RequestServerCollectionHandler` queues one job for each enabled server in one transaction. `CompleteServerCollectionHandler` and `FailServerCollectionHandler` save the typed result or the failure reason of one server in the transaction that ends its job.
+
+`RequestNightlyServerCollectionHandler` starts the run of the current night through `RequestServerCollectionHandler`, once for each night. `DeleteOldServerCollectionsHandler` deletes one batch of old collections and records how many. The Worker registers both with its own system identity; the portal does not have them.
 
 `ApprovalFingerprintService` computes versioned canonical SHA-256 evidence from trusted persisted job, pinned script/policy, target, parameter, and execution data. `ApproveJobHandler` and `RejectJobHandler` take no caller actor: they use `ICurrentUser`, recompute the fingerprint, delegate state and separation-of-duties rules to Domain, stage bounded audit data, and commit through the existing unit of work.
 

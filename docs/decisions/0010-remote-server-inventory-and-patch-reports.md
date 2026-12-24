@@ -1,6 +1,6 @@
 # ADR 0010: Server inventory and patch-level reports from remote servers
 
-- Status: Accepted 2026-12-21. The server list, collection and patch report are built; the nightly schedule is not. Collection passed in a test domain on 2026-12-24.
+- Status: Accepted 2026-12-21. All four parts are built. Collection passed in a test domain on 2026-12-24; the nightly schedule and data retention have not run there.
 - Date: 2026-12-21
 
 ## Context
@@ -99,8 +99,29 @@ not change until the restart.
 This works for Windows Server 2016 and later, where updates are cumulative. Older versions appear as
 *Unknown build*. The report shows the Windows patch level only, not SQL Server or other products.
 
+**Nightly schedule.** A Worker setting holds the start time in UTC; empty, the default, means no nightly
+run. The approved time is 08:00, for all enabled servers. The Worker checks once a minute with the SQL Server
+clock and uses the same request as an operator, so servers with an open collection are left out.
+
+- A night has one run, whatever the number of Workers. The run identifier is made from the UTC date, and the audit event
+  of a run has the same identifier. Its primary key refuses a second run in the transaction that would
+  create the jobs. No table or migration was added for this.
+- A run may start up to 4 hours late, for example after a Worker was down. Later than that, the night is skipped.
+  Turning the schedule on at midday therefore starts nothing until the next night.
+- The requester and the audit actor are `system:server-collection-schedule`.
+
+**Data retention.** A second Worker setting holds the number of days; 0, the default, keeps everything. The
+approved value is 90. Each Worker deletes at most 200 collections with their jobs a minute, counted in whole
+UTC days from the time the job finished.
+
+- These always stay: open jobs, the latest successful collection of each server, which the patch report reads, the
+  latest attempt of each server, servers, baselines, audit events, and all Local Host Inventory data.
+- Each batch is one transaction with one audit event that holds counts only. If two Workers pick the same batch, one
+  changes nothing and tries again a minute later.
+- An old run then shows only the servers whose latest result it still holds.
+
 **Access.** The existing groups apply: administrators manage servers and baselines, operators start
-collections, and report readers, approvers and administrators see results.
+collections, and report readers, approvers and administrators see results. Only the last three see nightly runs.
 
 ## Pull requests
 

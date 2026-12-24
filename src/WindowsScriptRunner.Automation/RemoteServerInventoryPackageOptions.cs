@@ -12,4 +12,12 @@ public sealed class RemoteServerInventoryPackageOptions
     /// The Worker connects only to servers under these DNS suffixes, whatever the database or the portal asks for.
     /// </summary>
     public IList<string> AllowedDomainSuffixes { get; } = [];
+
+    /// <summary>
+    /// When the nightly run for every enabled server starts, in UTC, such as 08:00. Empty means no nightly run.
+    /// </summary>
+    public TimeOnly? NightlyRunUtc { get; set; }
+
+    /// <summary>How many days finished collections stay in the database. 0 keeps them all.</summary>
+    public int RetentionDays { get; set; }
 }

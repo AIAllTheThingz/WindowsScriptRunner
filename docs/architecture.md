@@ -48,7 +48,7 @@ Repositories track one aggregate graph per scoped `WindowsScriptRunnerDbContext`
 
 ## Phase 4 worker coordination
 
-The Worker composition root registers Application and Infrastructure plus four focused hosted services: startup registration, persistent heartbeat, handler-gated queue polling, and expired-lease recovery. Startup registration commits a stable `WorkerNode` identity, its complete configured capability set, and its first heartbeat atomically. Every subsequent heartbeat and every lease operation creates a fresh dependency-injection scope.
+The Worker composition root registers Application and Infrastructure plus five focused hosted services: startup registration, persistent heartbeat, handler-gated queue polling, expired-lease recovery, and the server collection schedule. Startup registration commits a stable `WorkerNode` identity, its complete configured capability set, and its first heartbeat atomically. Every subsequent heartbeat and every lease operation creates a fresh dependency-injection scope.
 
 Candidate discovery returns identifiers and queue metadata only. It does not load parameters, credential references, script contents, or the aggregate graph. Supported `(JobWorkKind, ScriptVersionId)` routes come exclusively from the immutable startup `IJobWorkHandler` registry. The registry holds one DryRun route for each enabled package and is empty when both are disabled. Unknown versions are filtered in SQL and remain unclaimed, and a Local Host Inventory job is offered only to the Worker it is bound to.
 
@@ -83,6 +83,8 @@ The script emits one bounded JSON document with schema version, computer name, O
 `windows.remote-server-inventory` `1.0.0` is the second reviewed package. An operator requests a run; `RequestServerCollectionHandler` creates one ReadOnly DryRun job per enabled server and links all of them to one run identifier in a single transaction. The jobs then use the normal queue, leases, recovery, and audit. Any Worker that has the package enabled may take one.
 
 Both packages share `InventoryJobWorkHandler`, which prepares, starts, runs, parses, and resolves one leased job. The remote handler adds the server-name check against the Worker's own domain list, passes the server name as the one allowlisted argument, and turns the script's exit code into *unreachable*, *access denied*, *invalid answer*, or *endpoint not registered*. The script calls the endpoint described in [deployment/jea](../deployment/jea/README.md). `CompleteServerCollectionHandler` and `FailServerCollectionHandler` save the typed result or reason in the same transaction that ends the job. See [security](security.md#remote-server-collection-security).
+
+`ServerCollectionScheduleService` in the Worker wakes once a minute when the package is enabled and a nightly time or a retention period is configured. `RequestNightlyServerCollectionHandler` uses SQL Server UTC to decide whether a night is due, derives the run identifier from its date, and calls `RequestServerCollectionHandler`. The audit event of a run has the run's identifier as its key, so a second Worker or a restarted one cannot save the same night again. `DeleteOldServerCollectionsHandler` stages one batch of old collections with their jobs and one audit event, and commits them together. A failure in either step is logged and tried again a minute later; it does not stop the queue. [ADR 0010](decisions/0010-remote-server-inventory-and-patch-reports.md) has the rules.
 
 ## Phase 7 typed durable reporting
 

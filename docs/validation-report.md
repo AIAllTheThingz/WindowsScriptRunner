@@ -4,6 +4,27 @@ The newest entries come first, followed by the history by phase. Each entry desc
 date and is not updated later. Undated entries are from 2026-07-28. Unless otherwise noted, commands ran from
 the repository root.
 
+## Nightly schedule and data retention
+
+Validation date: 2026-12-24, America/Chicago. Source: `main` at `4add1f6` plus the uncommitted schedule and retention change,
+on Windows 11 build `10.0.26200` with SDK `10.0.302` and SQL Server 2019, in a session without elevation. Windows CI has not run
+on this change yet.
+
+- `dotnet build --configuration Release`: 0 warnings, 0 errors. `dotnet format --verify-no-changes`: exit 0.
+- EF pending-model check: no changes since the last migration. This change adds no migration.
+- .NET tests, one process for each project: 933 passed, 0 failed, 0 skipped (522 unit, 134 security, 118 PowerShell,
+  77 SQL Server, 79 Worker, 3 integration).
+- Setup tests with Pester 6.1.0 in PowerShell 7.7.1: 29 passed.
+- Deployment tests with Pester 5.8.0 in Windows PowerShell 5.1: 84 passed, 0 failed, 11 skipped. The skipped tests need
+  elevation or a disposable CI machine.
+- Retention on a temporary database with 73,600 collections (800 servers, 92 runs): a check that finds nothing old took 4 to
+  5 ms after a first call of 432 ms. A batch of 200 took 190 to 452 ms after a first batch of 1,476 ms. The check before a nightly
+  run took 26 to 35 ms. No index was added.
+
+Not run: a scheduled run over a real night, two installed Worker services at the same time, the schedule and retention with
+real servers in the test domain, the portal's view of nightly runs, and the Worker's messages in the Windows event log of an
+installed service.
+
 ## Patch report
 
 Validation date: 2026-12-24, America/Chicago. Source: `main` at `b268346` plus the uncommitted patch report change, on

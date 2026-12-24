@@ -46,6 +46,8 @@ The reviewed local-host inventory completion stages the typed report, job lifecy
 
 A server collection request stages one job and one collection row for each server and commits them together. Each job later stores its typed result or failure reason with its lifecycle change, lease deletion, and audit event. `SqlPortalOverviewReader` serves the portal lists with bounded, untracked queries. For the patch report it reads every enabled server with its last successful answer in one query.
 
+`SqlServerCollectionRepository.DeleteFinishedBeforeAsync` reads one bounded batch of old collections with their jobs in one query and stages the deletion. The rowversion of each job makes the slower of two Workers fail without changing anything. The Worker's SQL account needs the right to delete rows, which the `db_datawriter` role includes.
+
 Mutable root rows have SQL Server rowversion tokens. Stale updates and changed validation dependencies become bounded concurrency exceptions. The serializable commit transaction runs inside the configured SQL Server execution strategy. Transient provider failures, including nested retry-exhaustion shapes, are translated without exposing connection strings, SQL text, parameter values, or raw provider messages.
 
 Large aggregate loads use split queries to avoid cartesian result growth. EF parameterizes values rather than concatenating caller input.

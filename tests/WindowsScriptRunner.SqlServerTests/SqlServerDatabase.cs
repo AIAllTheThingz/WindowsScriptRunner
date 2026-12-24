@@ -138,3 +138,18 @@ internal sealed class SqlServerDatabase : IAsyncDisposable
                 RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
             .Where(batch => !string.IsNullOrWhiteSpace(batch));
 }
+
+internal sealed class CommandCounter : DbCommandInterceptor
+{
+    public int Count { get; private set; }
+
+    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<DbDataReader> result,
+        CancellationToken cancellationToken = default)
+    {
+        Count++;
+        return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+    }
+}

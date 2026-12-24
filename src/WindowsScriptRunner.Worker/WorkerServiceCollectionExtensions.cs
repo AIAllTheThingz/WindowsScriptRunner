@@ -1,4 +1,6 @@
 using Microsoft.Extensions.Options;
+using WindowsScriptRunner.Application.Abstractions;
+using WindowsScriptRunner.Application.Servers;
 
 namespace WindowsScriptRunner.Worker;
 
@@ -25,6 +27,11 @@ public static class WorkerServiceCollectionExtensions
         services.AddHostedService<WorkerHeartbeatService>();
         services.AddHostedService<JobQueueWorker>();
         services.AddHostedService<ExpiredLeaseRecoveryService>();
+        services.AddSingleton<ICurrentUser, ServerCollectionScheduleUser>();
+        services.AddTransient<RequestServerCollectionHandler>();
+        services.AddTransient<RequestNightlyServerCollectionHandler>();
+        services.AddTransient<DeleteOldServerCollectionsHandler>();
+        services.AddHostedService<ServerCollectionScheduleService>();
         return services;
     }
 }
