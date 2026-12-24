@@ -248,10 +248,8 @@ public sealed class ServerCollectionTests
     /// <summary>The real services and database, with only the PowerShell process replaced.</summary>
     private sealed class CollectionEnvironment : IAsyncDisposable, IPowerShellExecutionBoundary, ICurrentUser
     {
-        private readonly string _root = Path.Combine(
-            Path.GetTempPath(),
-            "WindowsScriptRunner.ServerCollectionTests",
-            Guid.NewGuid().ToString("N"));
+        private readonly string _root =
+            Directory.CreateTempSubdirectory("WindowsScriptRunner.ServerCollectionTests.").FullName;
         private readonly WorkerNodeId _workerId = WorkerNodeId.New();
 
         private CollectionEnvironment(SqlServerDatabase database)
