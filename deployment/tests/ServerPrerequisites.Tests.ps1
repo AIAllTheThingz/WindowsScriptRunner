@@ -13,6 +13,12 @@ Describe 'Install-ServerPrerequisites' {
         }
         function Get-KdsRootKey { [CmdletBinding()] param() }
         function Add-KdsRootKey { [CmdletBinding()] param([switch]$EffectiveImmediately) }
+        function New-ScheduledTaskAction { param($Execute, $Argument) "$Execute $Argument" }
+        function New-ScheduledTaskSettingsSet { param($ExecutionTimeLimit, [switch]$AllowStartIfOnBatteries, [switch]$DontStopIfGoingOnBatteries) }
+        function Register-ScheduledTask { [CmdletBinding()] param($TaskName, $User, $RunLevel, $Action, $Settings) }
+        function Start-ScheduledTask { [CmdletBinding()] param($TaskName) }
+        function Get-ScheduledTaskInfo { [CmdletBinding()] param($TaskName) }
+        function Unregister-ScheduledTask { [CmdletBinding(SupportsShouldProcess)] param($TaskName) }
 
         $programFiles = $env:ProgramFiles
         $systemRoot = $env:SystemRoot
@@ -149,6 +155,31 @@ Describe 'Install-ServerPrerequisites' {
         $server.Started[0] | Should -BeLike "$sqlSetup /Q *"
         $server.Started[0] | Should -BeLike "*/TCPENABLED=1 /SQLSYSADMINACCOUNTS=`"$user`" *"
         Should -Invoke New-NetFirewallRule -Times 1 -Exactly -ParameterFilter { $Profile -eq 'Domain' -and $LocalPort -eq '1433' }
+    }
+
+    It 'runs SQL Server setup as SYSTEM in a remote session and removes the task (result <Result>)' -ForEach @(
+        @{ Result = 0; Message = $null }
+        # What Task Scheduler reports for exit code -2068774911.
+        @{ Result = 2226192385; Message = '*failed with exit code -2068774911*' }
+    ) {
+        $PSSenderInfo = 'remote'
+        $polls = [Collections.Generic.Queue[object]]::new([object[]](267011, 267009, $Result))
+        Mock Start-Sleep { }
+        Mock Register-ScheduledTask { }
+        Mock Start-ScheduledTask { $server.SqlService = $Result -eq 0 }
+        Mock Get-ScheduledTaskInfo { [pscustomobject]@{ LastTaskResult = $polls.Dequeue() } }
+        Mock Unregister-ScheduledTask { }
+
+        Push-Location $TestDrive
+        try {
+            $run = { $null = & $installer Sql -SqlSetupPath .\setup.exe -AcceptSqlServerLicense @quiet }
+            if ($Message) { $run | Should -Throw $Message } else { & $run }
+        }
+        finally { Pop-Location }
+
+        $server.Started | Should -BeNullOrEmpty
+        Should -Invoke Register-ScheduledTask -Times 1 -Exactly -ParameterFilter { $User -eq 'SYSTEM' -and $Action -like "$sqlSetup /Q *" }
+        Should -Invoke Unregister-ScheduledTask -Times 1 -Exactly
     }
 
     It 'warns when SQL Server cannot be reached over the network' {

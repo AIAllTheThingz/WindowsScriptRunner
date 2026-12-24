@@ -68,9 +68,34 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $restartNeeded = $false
 
-function Invoke-SignedInstaller {
+function Start-AsSystem {
     param([string]$Path, [string]$Arguments)
 
+    $task = "WSR-Setup-$([guid]::NewGuid())"
+    $null = Register-ScheduledTask -TaskName $task -User 'SYSTEM' -RunLevel Highest -ErrorAction Stop `
+        -Action (New-ScheduledTaskAction -Execute $Path -Argument $Arguments) `
+        -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Hours 2) `
+            -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries)
+    try {
+        Start-ScheduledTask -TaskName $task -ErrorAction Stop
+        do {
+            Start-Sleep -Seconds 2
+            $result = (Get-ScheduledTaskInfo -TaskName $task -ErrorAction Stop).LastTaskResult
+            # 267009: still running. 267011: not started yet.
+        } while ($result -in 267009, 267011)
+        # Task Scheduler reports the exit code without its sign.
+        [pscustomobject]@{ ExitCode = [BitConverter]::ToInt32([BitConverter]::GetBytes([uint32]$result), 0) }
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $task -Confirm:$false
+    }
+}
+
+function Invoke-SignedInstaller {
+    param([string]$Path, [string]$Arguments, [switch]$NeedsLocalLogon)
+
+    # A scheduled task does not know this session's folder or drives.
+    $Path = (Resolve-Path -LiteralPath $Path).ProviderPath
     $signature = Get-AuthenticodeSignature -LiteralPath $Path
     if ($signature.Status -ne 'Valid' -or
         $signature.SignerCertificate.Subject -notmatch '(^|, )O=Microsoft Corporation(,|$)') {
@@ -79,6 +104,9 @@ function Invoke-SignedInstaller {
 
     $process = if ($Path -like '*.msi') {
         Start-Process -FilePath msiexec.exe -ArgumentList "/i `"$Path`" $Arguments" -Wait -PassThru
+    }
+    elseif ($NeedsLocalLogon -and (Test-Path -Path Variable:\PSSenderInfo)) {
+        Start-AsSystem $Path $Arguments
     }
     else {
         Start-Process -FilePath $Path -ArgumentList $Arguments -Wait -PassThru
@@ -244,7 +272,8 @@ $steps = @(
             Test    = { Test-SqlServer }
             Install = {
                 $administrator = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-                Invoke-SignedInstaller $SqlSetupPath (
+                # Setup encrypts its settings, which Windows refuses in a PowerShell remoting session.
+                Invoke-SignedInstaller $SqlSetupPath -NeedsLocalLogon -Arguments (
                     '/Q /ACTION=Install /FEATURES=SQLENGINE /INSTANCENAME=MSSQLSERVER /TCPENABLED=1 ' +
                     "/SQLSYSADMINACCOUNTS=`"$administrator`" " +
                     '/IACCEPTSQLSERVERLICENSETERMS /SUPPRESSPRIVACYSTATEMENTNOTICE')
