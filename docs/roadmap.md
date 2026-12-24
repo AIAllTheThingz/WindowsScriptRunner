@@ -21,7 +21,7 @@ Step 4 is delivered in four pull requests:
 | Part | Outcome | Status |
 | --- | --- | --- |
 | 1 | Server list with CSV import and audit | Complete ([PR #25](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/25)) |
-| 2 | Read-only collection through a restricted endpoint on each server | In review ([PR #28](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/28)); not yet run in a domain |
+| 2 | Read-only collection through a restricted endpoint on each server | In review ([PR #28](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/28)); passed in a test domain |
 | 3 | Patch report: baselines, report page, and CSV download | Planned |
 | 4 | Nightly schedule and data retention | Planned |
 
@@ -36,8 +36,8 @@ each production release must validate the capabilities it contains.
 Windows Script Runner supports two reviewed, hash-pinned, ReadOnly/DryRun automation packages.
 `windows.local-host-inventory` version `1.0.0` reads the Worker's own host.
 `windows.remote-server-inventory` version `1.0.0` reads the servers in the server list. Both are off by
-default, and the remote one has not been validated in a domain yet. Collection stays off until it passes
-in a test domain, then in a pilot of about 10 servers. The application still holds no credential.
+default. The remote one passed in a test domain on 2026-12-24; a pilot of about 10 servers comes before wider
+use. The application still holds no credential.
 
 Status meanings:
 

@@ -4,6 +4,36 @@ The newest entries come first, followed by the history by phase. Each entry desc
 date and is not updated later. Undated entries are from 2026-07-28. Unless otherwise noted, commands ran from
 the repository root.
 
+## Server collection in a test domain
+
+Validation date: 2026-12-24, America/Chicago. Source: `621a0a7` plus the two fixes listed below. The domain has two
+domain controllers and six member servers, all Windows Server 2022. One member server ran the Worker, another SQL Server 2022.
+
+| Check | Result |
+| --- | --- |
+| Endpoint registered on six servers, then registered again | `Registered`, then `Unchanged` |
+| Endpoint removed from one server, then removed again | `Removed`, then `NotRegistered`; no module files left |
+| Worker service installed under a gMSA with the deployment scripts | Running and verified; read and write rights on the one database were enough |
+| Collection from the six servers | 6 collected; every value equals what an administrator reads on the server |
+| Time for one server | About 2 seconds, 4 at once |
+| Name that does not exist | Not reachable |
+| Endpoint registered for another account | Access denied |
+| Server without the endpoint: a domain controller and a member server | Access denied, not *endpoint not registered* |
+| Module replaced by one that answers `{}` | Invalid answer, nothing stored |
+| Domain administrator connects to the endpoint | Refused |
+
+Two problems were found and fixed:
+
+- The first run got an invalid answer from every server. The module called `Set-StrictMode` and
+  `Export-ModuleMember`, which the endpoint session does not have, and a remote session ends on any error while a
+  module loads. The earlier test ignored such errors; it now fails on them as a remote session does.
+- Windows reports a missing endpoint only to accounts that may use WinRM there. The portal now shows
+  "Access denied or endpoint not registered".
+
+Not run: a signed module (the lab used `-AllowUnsignedModule`), Windows Server versions other than 2022, a server that
+waits for a restart, 16 or more collections at once, a restart of the Worker host, and the portal under IIS and
+HTTPS. The portal ran temporarily on the Worker host, without a certificate, and was removed.
+
 ## Server collection and documentation review
 
 Validation date: 2026-12-23, America/Chicago. Source: `621a0a7`, the head of the open [PR #28](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/28), which

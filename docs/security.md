@@ -109,7 +109,7 @@ See [Windows authentication](windows-authentication.md), [authorization matrix](
 
 `windows.remote-server-inventory` reads inventory from the servers in the server list. It is off by default. It
 is the only code that connects to another computer besides SQL Server. [ADR 0010](decisions/0010-remote-server-inventory-and-patch-reports.md)
-holds the design; real Kerberos, managed service account and JEA behavior has not been validated yet.
+holds the design. It ran with real Kerberos, a managed service account and JEA in a [test domain](validation-report.md#server-collection-in-a-test-domain), not in production.
 
 - **No credential.** The Worker signs in as its own Windows service account. The application stores, reads, prompts for and passes on no password. The script allows Kerberos only, so it cannot fall back to NTLM, and it follows no redirection.
 - **Least privilege on the server.** The endpoint accepts one account and offers one read-only function without parameters. It has no language and no providers, runs as a temporary account in the local Users group, and is refused on domain controllers. The module must be signed by the certificate that the administrator names, unless a lab switch is set. Registration fails if any other account may connect.

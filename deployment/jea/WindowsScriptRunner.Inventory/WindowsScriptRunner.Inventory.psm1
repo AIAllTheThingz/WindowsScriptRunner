@@ -1,5 +1,5 @@
-Set-StrictMode -Version Latest
-
+# No Set-StrictMode or Export-ModuleMember: the endpoint session does not have them, and one error while loading
+# stops the whole session. The manifest names the exported function.
 function Get-WsrServerInventory {
     <#
     .SYNOPSIS
@@ -71,5 +71,3 @@ function Get-WsrServerInventory {
         restartPending = $restartPending
     } | ConvertTo-Json -Compress
 }
-
-Export-ModuleMember -Function Get-WsrServerInventory

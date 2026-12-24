@@ -1,6 +1,6 @@
 # ADR 0010: Server inventory and patch-level reports from remote servers
 
-- Status: Accepted 2026-12-21. The server list and collection are built. Collection stays off until it passes in a test domain.
+- Status: Accepted 2026-12-21. The server list and collection are built, and collection passed in a test domain on 2026-12-24.
 - Date: 2026-12-21
 
 ## Context
@@ -72,9 +72,10 @@ JEA endpoint. An operator requests a run for all enabled servers or for one envi
 one job per server in a single transaction, all with the same `CollectionRunId`.
 
 - One unreachable server fails alone and is reported as *unreachable*, separately from *access denied*,
-  *invalid answer* and *endpoint not registered*.
+  *invalid answer* and *endpoint not registered*. The test domain showed that Windows answers *access denied*
+  for a missing endpoint, unless the account may use WinRM there.
 - Each server gets a 60-second limit. At 16 jobs at once and an assumed 10 seconds each, 800 servers
-  take about 9 minutes. This must be measured before it is relied on.
+  take about 9 minutes. In the test domain one server took about 2 seconds; 16 at once is not measured yet.
 - A server cannot have two open collection jobs.
 
 **Untrusted answers.** A server may be compromised, so its answer goes through the same strict parser
@@ -131,4 +132,4 @@ confirm them before the pilot.
 | Can Group Policy or another tool put the JEA files on every server? | Yes |
 | Are any servers older than Windows Server 2016? | They appear as *Unknown build* |
 | Is entering the baseline by hand each month acceptable? | Yes; no outbound internet access is added |
-| Is there a test domain, or should one be built? | Yes, since 2026-12-23. Collection has not been run there yet |
+| Is there a test domain, or should one be built? | Yes, since 2026-12-23. Collection passed there on 2026-12-24 |

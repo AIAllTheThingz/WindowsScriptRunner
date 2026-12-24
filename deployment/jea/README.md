@@ -2,9 +2,10 @@
 
 ## Status
 
-Built for step 4 of the [roadmap](../../docs/roadmap.md). It has not been registered on a server yet, so the
-Kerberos, managed service account and Just Enough Administration (JEA) behavior is **NotRun**. Keep
-collection off until it passes in a test domain, then in a pilot of about 10 servers.
+Built for step 4 of the [roadmap](../../docs/roadmap.md). On 2026-12-24 it passed in a test domain on six
+Windows Server 2022 servers, with Kerberos, a managed service account and Just Enough Administration (JEA). See
+the [validation report](../../docs/validation-report.md#server-collection-in-a-test-domain). A signed module, other Windows versions and a
+server that waits for a restart are **NotRun**. Run a pilot of about 10 servers before wider use.
 
 ## What it installs
 
@@ -25,7 +26,7 @@ and update revision, last update date, last start time and whether a restart is 
 1. Create a group managed service account for the Worker. Only the Worker hosts may retrieve its password.
    Mark it as sensitive so that it cannot be delegated, and add it to no administrators group. A new domain
    first needs a KDS root key, which `Install-ServerPrerequisites.ps1 -Role DomainController` creates; accounts
-   can be created about 10 hours later.
+   can be created about 10 hours later. Restart a Worker host after you allow it to retrieve the password.
 2. Install the Worker service under that account. See [Windows Service](../windows-service/README.md).
 3. Sign `WindowsScriptRunner.Inventory.psd1` and `.psm1` with your organization's code-signing certificate, and
    note its thumbprint. `-AllowUnsignedModule` exists for a test lab only.
@@ -95,8 +96,8 @@ others see only their own.
 | --- | --- | --- |
 | Collected | The inventory was saved | |
 | Not reachable | No connection to TCP 5985 within 10 seconds | Name, DNS, firewall, and whether the server is on |
-| Access denied | Kerberos sign-in or the endpoint refused the Worker | Service account, its group, clock difference, and the `CollectorAccount` used for registration |
-| Inventory endpoint not registered | WinRM answered but does not know the endpoint | Run `Register-WsrInventoryEndpoint.ps1` on that server |
+| Access denied or endpoint not registered | The server refused the Worker. Windows gives the same answer when the endpoint is missing, unless the account is an administrator | Whether `Register-WsrInventoryEndpoint.ps1` ran on that server and with which `CollectorAccount`; then the service account, its group and clock difference |
+| Inventory endpoint not registered | The endpoint is missing. Seen only when the Worker's account may use WinRM on that server in other ways, which it should not | Run `Register-WsrInventoryEndpoint.ps1` on that server, and check the account's rights there |
 | Invalid answer | The answer was refused; nothing from it is stored | Module version on the server; treat an unexpected answer as suspicious |
 | Blocked | The server is outside `AllowedDomainSuffixes`, or was disabled after the request | Worker configuration and the server list |
 | TimedOut | No result within 60 seconds, or the Worker stopped during the job | Server load and the Worker log |

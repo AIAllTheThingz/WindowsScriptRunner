@@ -1,10 +1,10 @@
 # Windows Script Runner handoff
 
-**23 December 2026 · main at [3dd657b](https://github.com/AIAllTheThingz/WindowsScriptRunner/commit/3dd657b), plus open [PR #28](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/28) at 621a0a7**
+**24 December 2026 · main at [3dd657b](https://github.com/AIAllTheThingz/WindowsScriptRunner/commit/3dd657b), plus open [PR #28](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/28)**
 
 **Direction:** grow this into a tool for the team and about 800 servers, with a server inventory, remote targets and patch-level reports. Work proceeds in four steps. The first three are complete: the test environment, hardened installers and the portal pages. Step 4 is remote inventory and patch reporting. Its server list is merged and its collection is in PR #28; the patch report and the schedule have not started. The [roadmap](docs/roadmap.md#direction) tracks them.
 
-**Next development action:** register the [inventory endpoint](deployment/jea/README.md) in the test domain and run a collection there. Real Kerberos, managed service account and endpoint behavior is still unproved.
+**Next development action:** merge PR #28, then build the patch report. Collection [passed in the test domain](docs/validation-report.md#server-collection-in-a-test-domain) on 24 December 2026 with real Kerberos, a managed service account and the endpoint.
 
 **Production is still blocked at Phase 9B.** Development continues in parallel. The next production action is for the release owner to open a protected change record, identify the representative Windows Server/IIS and SQL Server environment, and secure named owners and a maintenance window. Production approval, pilot and release are outstanding.
 
@@ -98,7 +98,7 @@ Record each outcome, evidence location, reviewer and date against the same relea
 Remote targets, the server inventory and the patch-level report are scheduled as step 4 of the [roadmap](docs/roadmap.md#direction). [ADR 0010](docs/decisions/0010-remote-server-inventory-and-patch-reports.md) holds the accepted design, including how credentials are handled. What remains, in order:
 
 - [ ] Merge PR #28.
-- [ ] [Validate the endpoint](deployment/jea/README.md) in the test domain, including the reasons "Access denied" and "Inventory endpoint not registered". Collection stays off until this passes.
+- [x] [Validate the endpoint](deployment/jea/README.md) in the test domain. Passed on 24 December 2026; a signed module is still untested.
 - [ ] Settle the open points in ADR 0010, then run a pilot of about 10 servers.
 - [ ] Build the patch report: baselines, report page and CSV download.
 - [ ] Add the nightly schedule and data retention.

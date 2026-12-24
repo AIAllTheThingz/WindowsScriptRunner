@@ -33,7 +33,8 @@ public sealed class DetailsModel(
     {
         { CollectedUtc: not null } => "Collected",
         { Failure: nameof(ServerCollectionFailure.Unreachable) } => "Not reachable",
-        { Failure: nameof(ServerCollectionFailure.AccessDenied) } => "Access denied",
+        // Windows tells only administrators that an endpoint is missing, so the Worker cannot tell these apart.
+        { Failure: nameof(ServerCollectionFailure.AccessDenied) } => "Access denied or endpoint not registered",
         { Failure: nameof(ServerCollectionFailure.InvalidAnswer) } => "Invalid answer",
         { Failure: nameof(ServerCollectionFailure.EndpointMissing) } => "Inventory endpoint not registered",
         _ => item.JobStatus,

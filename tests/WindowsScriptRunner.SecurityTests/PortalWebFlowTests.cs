@@ -459,7 +459,7 @@ public sealed class PortalWebFlowTests
         foreach (var (user, group) in new[] { (RequesterSid, OperatorGroupSid), (OtherUserSid, ReportReaderGroupSid) })
         {
             var markup = await (await GetAsync(details, user, group)).Content.ReadAsStringAsync();
-            Assert.Contains("Access denied", markup, StringComparison.Ordinal);
+            Assert.Contains("Access denied or endpoint not registered", markup, StringComparison.Ordinal);
             Assert.Contains("20348.5622", markup, StringComparison.Ordinal);
             Assert.Contains("&lt;b&gt;Windows&lt;/b&gt;", markup, StringComparison.Ordinal);
             Assert.Contains(

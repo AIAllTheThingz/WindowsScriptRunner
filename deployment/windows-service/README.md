@@ -20,7 +20,7 @@ The production rollout still requires:
 - trusted-script and working-directory creation with reviewed permissions; and
 - service health and deployment-verification evidence.
 
-Running the Worker interactively is suitable for development validation only. The installer does not start a service unless `-Start` is supplied, and CI installs, upgrades, starts, and removes the service with its virtual account on a disposable runner. A gMSA installation has not been exercised.
+Running the Worker interactively is suitable for development validation only. The installer does not start a service unless `-Start` is supplied, and CI installs, upgrades, starts, and removes the service with its virtual account on a disposable runner. A gMSA installation ran once, in a test domain on 2026-12-24: the service started without a separate "Log on as a service" grant.
 
 Server collection needs a gMSA, because the Worker signs in to other servers as its service account. The virtual service account is enough for the local package. Supply settings as environment variables of the service or in the JSON file named by `WindowsScriptRunnerConfig`; see the [deployment runbook](../../docs/phase-9-deployment.md#required-acceptance-record).
 

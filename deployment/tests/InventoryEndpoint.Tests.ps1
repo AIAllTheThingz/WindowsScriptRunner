@@ -41,6 +41,8 @@ Describe 'Inventory endpoint' {
         try {
             $everyRole = [Func[string, bool]] { $true }
             $state = [Management.Automation.Runspaces.InitialSessionState]::CreateFromSessionConfigurationFile($path, $everyRole)
+            # A remote session is as strict: an error while a module loads ends it.
+            $state.ThrowOnRunspaceOpenError = $true
             $runspace = [RunspaceFactory]::CreateRunspace($state)
             $runspace.Open()
             $results = @{}

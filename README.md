@@ -82,7 +82,7 @@ See [development setup](docs/development-setup.md) for local configuration and s
 
 1. Prepare each server with [`Install-ServerPrerequisites.ps1`](PSScripts/Install-ServerPrerequisites.ps1).
 2. Follow the [deployment runbook](docs/phase-9-deployment.md) and the [component runbooks](deployment/README.md).
-3. To collect from other servers, follow [inventory endpoint](deployment/jea/README.md). Try it in a test domain first.
+3. To collect from other servers, follow [inventory endpoint](deployment/jea/README.md). Try it in a test domain first, then on about 10 servers.
 
 ## Operational defaults
 
