@@ -4,8 +4,8 @@
 
 Built for step 4 of the [roadmap](../../docs/roadmap.md). On 2026-12-24 it passed in a test domain on six
 Windows Server 2022 servers, with Kerberos, a managed service account and Just Enough Administration (JEA). See
-the [validation report](../../docs/validation-report.md#server-collection-in-a-test-domain). A signed module, other Windows versions and a
-server that waits for a restart are **NotRun**. Run a pilot of about 10 servers before wider use.
+the [validation report](../../docs/validation-report.md#server-collection-in-a-test-domain). A signed module passed there on the same day, with a
+self-signed test certificate. Other Windows versions and a server that waits for a restart are **NotRun**. Run a pilot of about 10 servers before wider use.
 
 ## What it installs
 

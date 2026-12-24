@@ -50,9 +50,9 @@ The [merged pull requests](https://github.com/AIAllTheThingz/WindowsScriptRunner
 
 ## Validation at this baseline
 
-[Windows CI for 70b19f9](https://github.com/AIAllTheThingz/WindowsScriptRunner/actions/runs/51629132651) passed restore, format verification, Release build and **933 .NET tests with zero failures or skips** on Windows Server 2025 with SQL LocalDB: 522 unit, 134 security, 118 PowerShell, 77 SQL Server, 79 Worker and 3 integration. It also passed 29 setup and 98 deployment Pester tests. [CodeQL](https://github.com/AIAllTheThingz/WindowsScriptRunner/actions/runs/51629131411) passed. The nightly schedule and data retention have not run with real servers yet; see the [validation report](docs/validation-report.md#nightly-schedule-and-data-retention).
+[Windows CI for 70b19f9](https://github.com/AIAllTheThingz/WindowsScriptRunner/actions/runs/51629132651) passed restore, format verification, Release build and **933 .NET tests with zero failures or skips** on Windows Server 2025 with SQL LocalDB: 522 unit, 134 security, 118 PowerShell, 77 SQL Server, 79 Worker and 3 integration. It also passed 29 setup and 98 deployment Pester tests. [CodeQL](https://github.com/AIAllTheThingz/WindowsScriptRunner/actions/runs/51629131411) passed. A nightly run has passed with real servers; data retention has not run with them yet. See the [validation report](docs/validation-report.md#rehearsal-of-the-current-version-in-a-test-domain).
 
-On Windows Server 2022 test servers, the prerequisites script ran on eight servers and the first six migrations were applied to a SQL Server 2022 database. A Worker service under a managed service account then collected from six servers through the endpoint. After an upgrade with the installer from PR #31, its messages [reached the Application log](docs/validation-report.md#worker-event-log-in-a-test-domain). `AddPatchBaselines` has not been applied there.
+On Windows Server 2022 test servers, the prerequisites script ran on eight servers and the first six migrations were applied to a SQL Server 2022 database. A Worker service under a managed service account then collected from six servers through the endpoint. After an upgrade with the installer from PR #31, its messages [reached the Application log](docs/validation-report.md#worker-event-log-in-a-test-domain). The current version, with all seven migrations and the portal under IIS and HTTPS, [was rehearsed there](docs/validation-report.md#rehearsal-of-the-current-version-in-a-test-domain) on 24 December 2026.
 
 [PR #18](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/18) reports recovery after separate SQL Server 2022 stop and freeze exercises with one Worker process. Installed-service recovery remains to be demonstrated. Use the [validation report](docs/validation-report.md) for earlier results and [development setup](docs/development-setup.md) and [validation commands](README.md#validate-the-solution) to reproduce checks. Revalidate the exact release candidate if it changes.
 
@@ -100,7 +100,7 @@ Record each outcome, evidence location, reviewer and date against the same relea
 
 Remote targets, the server inventory and the patch-level report are scheduled as step 4 of the [roadmap](docs/roadmap.md#direction). [ADR 0010](docs/decisions/0010-remote-server-inventory-and-patch-reports.md) holds the accepted design, including how credentials are handled. What remains, in order:
 
-- [x] [Validate the endpoint](deployment/jea/README.md) in the test domain. Passed on 24 December 2026; a signed module is still untested.
+- [x] [Validate the endpoint](deployment/jea/README.md) in the test domain. Passed on 24 December 2026, also with a signed module.
 - [ ] Settle the open points in ADR 0010, then run a pilot of about 10 servers.
 - [x] Merge the patch report, [PR #29](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/29).
 - [x] Merge the nightly schedule and data retention, [PR #30](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/30).
