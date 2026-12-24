@@ -6,7 +6,7 @@ Phase 9 acceptance is still open.
 - `iis/Install-WindowsScriptRunnerWeb.ps1` configures an HTTPS IIS site, an application pool, the
   ASP.NET Core published output, and a locked-down publish folder;
 - `windows-service/Install-WindowsScriptRunnerWorker.ps1` installs or upgrades the Worker service,
-  configures automatic restart actions, and locks down the publish folder;
+  configures automatic restart actions, registers its event log source, and locks down the publish folder;
 - `sql/Invoke-ReviewedMigration.ps1` takes and verifies a `COPY_ONLY` backup before applying an
   idempotent, reviewed migration script through Windows-integrated `sqlcmd`;
 - `powershell/Install-ReviewedAutomationArtifact.ps1` verifies the compile-pinned SHA-256 before

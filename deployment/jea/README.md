@@ -130,13 +130,10 @@ change. An old run then shows only the servers that still have a result in it. S
 events are never deleted.
 
 Each start and each deletion is an audit event. If a nightly run is missing, the Worker's log has the reason, such as
-no enabled servers or a package that is not registered. An installed service logs to the Windows Application log,
-which needs two steps that have not been tried on an installed service yet:
-
-- An administrator registers the source once in Windows PowerShell:
-  `New-EventLog -LogName Application -Source WindowsScriptRunner.Worker`. The service account may not do this itself.
-- The protected configuration sets `Logging:EventLog:LogLevel:WindowsScriptRunner.Worker` to `Information`. Without it,
-  only warnings are logged, and a run without enabled servers is not a warning.
+no enabled servers or a package that is not registered. An installed service logs to the Windows Application log
+under the source `WindowsScriptRunner.Worker`, but only warnings and errors, and these reasons are neither. To see them,
+set `Logging:EventLog:LogLevel:WindowsScriptRunner.Worker` to `Information` in the protected configuration and restart
+the Worker service. The [Worker installer](../windows-service/README.md#event-log) registers the source.
 
 ## Read the patch report
 

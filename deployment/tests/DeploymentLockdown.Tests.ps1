@@ -134,6 +134,13 @@ Describe 'Worker service installation' -Skip:(-not $disposableRunner) {
         # The folder goes with the disposable runner: Windows can still hold its files just after the stop.
     }
 
+    It 'changes nothing with -WhatIf' {
+        (& $installer @parameters -WhatIf).Status | Should -Be 'WhatIf'
+
+        Get-Service -Name $serviceName -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        [Diagnostics.EventLog]::SourceExists($serviceName) | Should -BeFalse
+    }
+
     It 'installs a stopped automatic service with restart actions from a locked folder' {
         # Proves the starting point: ordinary users can add files to a new ProgramData folder.
         { Assert-DeploymentTreeTrusted $publishRoot 'PublishRoot' -Locked } | Should -Throw "*can be changed by $usersSid*"
@@ -143,6 +150,7 @@ Describe 'Worker service installation' -Skip:(-not $disposableRunner) {
         $result.Action | Should -Be 'Create'
         $result.Verified | Should -BeTrue
         $result.Started | Should -BeFalse
+        [Diagnostics.EventLog]::LogNameFromSourceName($serviceName, '.') | Should -Be 'Application'
         (& sc.exe qfailure $serviceName | Select-String 'RESTART -- Delay = 60000').Count | Should -Be 3
         $expected = @('S-1-5-18', 'S-1-5-32-544', (Resolve-DeploymentIdentitySid $parameters.ServiceAccount).Value) | Sort-Object
         Get-AllowedSid $publishRoot | Should -Be $expected
@@ -167,5 +175,25 @@ Describe 'Worker service installation' -Skip:(-not $disposableRunner) {
         $processId = (Get-CimInstance Win32_Service -Filter "Name='$serviceName'").ProcessId
         $owner = Get-CimInstance Win32_Process -Filter "ProcessId=$processId" | Invoke-CimMethod -MethodName GetOwnerSid
         $owner.Sid | Should -Be (Resolve-DeploymentIdentitySid $parameters.ServiceAccount).Value
+    }
+
+    It 'writes the Worker''s own warnings to the Application log' {
+        # The category separates the Worker's messages from the start and stop entries that Windows services write themselves.
+        $deadline = [DateTime]::UtcNow.AddSeconds(60)
+        do {
+            Start-Sleep -Seconds 1
+            $entries = @(Get-EventLog -LogName Application -Source $serviceName -EntryType Warning, Error -ErrorAction SilentlyContinue |
+                    Where-Object Message -like 'Category: WindowsScriptRunner.*')
+        } until ($entries.Count -gt 0 -or [DateTime]::UtcNow -gt $deadline)
+
+        $entries | Should -Not -BeNullOrEmpty
+    }
+
+    # Last, because Windows needs a restart before a moved source works again.
+    It 'refuses an event source that belongs to another log' {
+        [Diagnostics.EventLog]::DeleteEventSource($serviceName)
+        [Diagnostics.EventLog]::CreateEventSource($serviceName, 'WsrTest')
+
+        { & $installer @parameters -Upgrade } | Should -Throw "*registered in the 'WsrTest' log*"
     }
 }
