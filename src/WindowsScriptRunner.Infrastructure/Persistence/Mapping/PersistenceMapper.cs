@@ -261,6 +261,30 @@ internal static class PersistenceMapper
         entity.UpdatedUtc = ToUtc(server.UpdatedUtc);
     }
 
+    public static PatchBaselineEntity ToEntity(PatchBaseline baseline)
+    {
+        ArgumentNullException.ThrowIfNull(baseline);
+        var entity = new PatchBaselineEntity { Build = baseline.Build };
+        Synchronize(baseline, entity);
+        return entity;
+    }
+
+    public static PatchBaseline ToDomain(PatchBaselineEntity entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        return new PatchBaseline(entity.Build, entity.Revision, entity.ReleaseDate, entity.UpdatedUtc);
+    }
+
+    public static void Synchronize(PatchBaseline baseline, PatchBaselineEntity entity)
+    {
+        RequireSame(
+            baseline.Build == entity.Build,
+            "Baseline immutable persistence state does not match the aggregate.");
+        entity.Revision = baseline.Revision;
+        entity.ReleaseDate = baseline.ReleaseDate;
+        entity.UpdatedUtc = ToUtc(baseline.UpdatedUtc);
+    }
+
     public static WorkerNodeEntity ToEntity(WorkerNode worker)
     {
         ArgumentNullException.ThrowIfNull(worker);

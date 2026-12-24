@@ -257,6 +257,15 @@ internal sealed class ServerCollectionEntity
     public ServerEntity Server { get; set; } = null!;
 }
 
+internal sealed class PatchBaselineEntity
+{
+    public int Build { get; set; }
+    public int Revision { get; set; }
+    public DateOnly ReleaseDate { get; set; }
+    public DateTimeOffset UpdatedUtc { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
 internal sealed class CredentialReferenceEntity
 {
     public Guid Id { get; set; }

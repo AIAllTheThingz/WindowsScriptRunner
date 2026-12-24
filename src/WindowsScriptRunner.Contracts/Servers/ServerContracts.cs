@@ -16,6 +16,17 @@ public sealed record ServerCollectionRunResponse(
     int Finished,
     int Succeeded);
 
+/// <summary>An enabled server with its last successful collection. The inventory values are null if it has none.</summary>
+public sealed record ServerPatchStateResponse(
+    string ServerName,
+    string Environment,
+    string Owner,
+    DateTimeOffset? CollectedUtc,
+    string? OsName,
+    int? Build,
+    int? Revision,
+    bool? RestartPending);
+
 /// <summary>One server in a run. The inventory values are null until the server has answered.</summary>
 public sealed record ServerCollectionResponse(
     Guid JobId,

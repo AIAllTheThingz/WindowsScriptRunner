@@ -4,6 +4,28 @@ The newest entries come first, followed by the history by phase. Each entry desc
 date and is not updated later. Undated entries are from 2026-07-28. Unless otherwise noted, commands ran from
 the repository root.
 
+## Patch report
+
+Validation date: 2026-12-24, America/Chicago. Source: `main` at `b268346` plus the uncommitted patch report change, on
+Windows 11 build `10.0.26200` with SDK `10.0.302` and SQL Server 2019, in a session without elevation. Windows CI has not run on
+this change yet.
+
+- `dotnet build --configuration Release`: 0 warnings, 0 errors. `dotnet format --verify-no-changes`: exit 0.
+- EF pending-model check: no changes since the last migration. The idempotent script contains all seven migrations
+  and was applied to an empty database.
+- .NET tests, one process for each project: 903 passed, 0 failed, 0 skipped (510 unit, 134 security, 118 PowerShell,
+  74 SQL Server, 64 Worker, 3 integration).
+- Setup tests with Pester 6.1.0 in PowerShell 7.7.1: 29 passed.
+- Deployment tests with Pester 5.8.0 in Windows PowerShell 5.1: 84 passed, 0 failed, 11 skipped. The skipped tests need
+  elevation or a disposable CI machine.
+- Time to read the last answer of 800 servers from SQL Server: 30 to 64 ms with 30, 90 and 200 collections
+  for each server, after a first call of 531 ms. An index on server and collection time did not make it faster, so none was added.
+- The portal ran with Windows sign-in on a temporary database with 60 invented servers: adding a baseline, a second
+  one for the same build (refused), opening it again, the report, and the CSV download.
+
+Not run: the report with answers from real servers, the portal under IIS and HTTPS, the CSV file in Excel, and migration
+`AddPatchBaselines` on the Windows Server 2022 test server.
+
 ## Server collection in a test domain
 
 Validation date: 2026-12-24, America/Chicago. Source: `621a0a7` plus the two fixes listed below. The domain has two

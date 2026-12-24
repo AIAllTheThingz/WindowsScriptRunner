@@ -1,0 +1,40 @@
+@page
+@model WindowsScriptRunner.Web.Pages.Administration.PatchBaselines.IndexModel
+@{
+    ViewData["Title"] = "Patch baselines";
+}
+
+<h1>Patch baselines</h1>
+<p>The lowest acceptable update revision for each Windows build. The <a asp-page="/Reports/Patches">patch report</a> compares every enabled server with it. Update the baselines after each Patch Tuesday.</p>
+<p><a class="btn btn-primary" asp-page="/Administration/PatchBaselines/Edit">Add baseline</a></p>
+
+@if (Model.Baselines.Count == 0)
+{
+    <p>No baselines to show. Until you add one, the patch report shows every build as unknown.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Build</th>
+                    <th scope="col">Lowest revision</th>
+                    <th scope="col">Released</th>
+                    <th scope="col">Last changed (UTC)</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var baseline in Model.Baselines)
+            {
+                <tr>
+                    <td><a asp-page="/Administration/PatchBaselines/Edit" asp-route-existingBuild="@baseline.Build">@baseline.Build</a></td>
+                    <td>@baseline.Revision</td>
+                    <td>@PortalOverview.FormatDate(baseline.ReleaseDate)</td>
+                    <td>@PortalOverview.FormatUtc(baseline.UpdatedUtc)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

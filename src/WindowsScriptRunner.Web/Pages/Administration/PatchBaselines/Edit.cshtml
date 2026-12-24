@@ -1,0 +1,32 @@
+@page "{existingBuild:int?}"
+@model WindowsScriptRunner.Web.Pages.Administration.PatchBaselines.EditModel
+@using WindowsScriptRunner.Domain.Servers
+@{
+    ViewData["Title"] = Model.ExistingBuild is null ? "Add patch baseline" : "Edit patch baseline";
+}
+
+<h1>@ViewData["Title"]</h1>
+<form method="post">
+    <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+    @if (Model.ExistingBuild is not null)
+    {
+        <input type="hidden" name="ExpectedUpdatedUtc" value="@Model.ExpectedUpdatedUtc.ToString("O")" />
+    }
+    <div class="mb-3">
+        <label asp-for="Build">Windows build</label>
+        <input asp-for="Build" class="form-control" min="1" max="@PatchBaseline.MaximumNumber" required readonly="@(Model.ExistingBuild is not null)" aria-describedby="build-help" />
+        <div id="build-help" class="form-text">For example 20348 for Windows Server 2022. It cannot be changed later.</div>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Revision">Lowest acceptable revision</label>
+        <input asp-for="Revision" class="form-control" min="0" max="@PatchBaseline.MaximumNumber" required aria-describedby="revision-help" />
+        <div id="revision-help" class="form-text">The number after the build, for example 5700 in 20348.5700. Servers below it are shown as behind.</div>
+    </div>
+    <div class="mb-3">
+        <label asp-for="ReleaseDate">Release date of that update</label>
+        <input asp-for="ReleaseDate" type="date" asp-format="{0:yyyy-MM-dd}" class="form-control" required aria-describedby="release-date-help" />
+        <div id="release-date-help" class="form-text">The report counts the days behind from this day.</div>
+    </div>
+    <button type="submit" class="btn btn-primary">Save</button>
+    <a class="btn btn-outline-secondary" asp-page="/Administration/PatchBaselines/Index">Cancel</a>
+</form>

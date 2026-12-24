@@ -4,6 +4,7 @@
 @{
     var canReviewApprovals = (await AuthorizationService.AuthorizeAsync(User, AuthorizationPolicies.Approver)).Succeeded;
     var canViewWorkers = (await AuthorizationService.AuthorizeAsync(User, AuthorizationPolicies.WorkerReader)).Succeeded;
+    var canReadReports = (await AuthorizationService.AuthorizeAsync(User, AuthorizationPolicies.ReportReader)).Succeeded;
     var canAdminister = (await AuthorizationService.AuthorizeAsync(User, AuthorizationPolicies.Administrator)).Succeeded;
 }
 <!DOCTYPE html>
@@ -38,6 +39,10 @@
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <li class="nav-item"><a class="nav-link" asp-page="/Reports/LocalHostInventory/Index">Reports</a></li>
+                        }
+                        @if (canReadReports)
+                        {
+                            <li class="nav-item"><a class="nav-link" asp-page="/Reports/Patches">Patch report</a></li>
                         }
                         @if (canReviewApprovals)
                         {

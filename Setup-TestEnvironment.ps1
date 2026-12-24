@@ -384,6 +384,7 @@ function Get-DatabaseInspection {
     if ($applied.Count -ge 3) { $expectedTables += @('JobReports', 'LocalHostInventoryReports') }
     if ($applied.Count -ge 5) { $expectedTables += 'Servers' }
     if ($applied.Count -ge 6) { $expectedTables += 'ServerCollections' }
+    if ($applied.Count -ge 7) { $expectedTables += 'PatchBaselines' }
     $expectedQualifiedTables = @($expectedTables | Sort-Object | ForEach-Object { "[wsr].[$_]" })
     $sortedActualTables = @($actualTables | Sort-Object)
     if ([string]::Join('|', $sortedActualTables) -ne [string]::Join('|', $expectedQualifiedTables)) {

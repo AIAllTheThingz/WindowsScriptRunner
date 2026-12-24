@@ -59,6 +59,7 @@ public static class DependencyInjection
         services.AddScoped<IWorkerNodeRepository, SqlWorkerNodeRepository>();
         services.AddScoped<IManagedServerRepository, SqlManagedServerRepository>();
         services.AddScoped<IServerCollectionRepository, SqlServerCollectionRepository>();
+        services.AddScoped<IPatchBaselineRepository, SqlPatchBaselineRepository>();
         services.AddScoped<ICredentialReferenceRepository, SqlCredentialReferenceRepository>();
         services.AddScoped<IJobReportRepository, SqlJobReportRepository>();
         services.AddScoped<IAuditWriter, SqlAuditWriter>();

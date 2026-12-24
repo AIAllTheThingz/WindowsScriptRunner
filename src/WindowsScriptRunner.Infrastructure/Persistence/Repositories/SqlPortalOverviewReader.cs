@@ -214,6 +214,32 @@ public sealed class SqlPortalOverviewReader(
             logger);
     }
 
+    public async Task<IReadOnlyList<ServerPatchStateResponse>> ListPatchStatesAsync(
+        CancellationToken cancellationToken) =>
+        await SqlExceptionTranslator.ExecuteAsync(
+            () => dbContext.Servers
+                .Where(server => server.IsEnabled)
+                // A join, because EF reads FirstOrDefault once per column and could then mix two collections.
+                .SelectMany(
+                    server => dbContext.ServerCollections
+                        .Where(item => item.ServerId == server.Id && item.CollectedUtc != null)
+                        .OrderByDescending(item => item.CollectedUtc)
+                        .Take(1)
+                        .DefaultIfEmpty(),
+                    (server, last) => new { Server = server, Last = last })
+                .OrderBy(item => item.Server.Name)
+                .Select(item => new ServerPatchStateResponse(
+                    item.Server.Name,
+                    item.Server.Environment,
+                    item.Server.Owner,
+                    item.Last!.CollectedUtc,
+                    item.Last.OsName,
+                    item.Last.Build,
+                    item.Last.Revision,
+                    item.Last.RestartPending))
+                .ToListAsync(cancellationToken),
+            logger);
+
     private IQueryable<ServerCollectionEntity> CollectionsFor(UserIdentity? requester)
     {
         var collections = dbContext.ServerCollections.AsNoTracking();

@@ -31,6 +31,9 @@ internal static class PortalOverview
         : worker.LastHeartbeatUtc >= now - staleAfter ? "Online"
         : "Offline";
 
+    public static string FormatDate(DateOnly value) =>
+        value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
     public static string FormatUtc(DateTimeOffset? value) =>
         value?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? "Never";
 }

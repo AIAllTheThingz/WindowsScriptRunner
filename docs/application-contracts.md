@@ -21,15 +21,17 @@
 - `ListJobAuthorizationResourcesHandler` returns only the fields that resource authorization needs for a set of jobs.
 - `GetApprovalReviewQuery` returns typed job detail and server-calculated `ApprovalReviewResponse.ExpectedFingerprint`; it does not accept a fingerprint from the caller.
 
-Server list and collection:
+Server list, collection, and patch report:
 
 - `AddServerCommand` adds one server. `UpdateServerCommand` changes environment, owner, and the enabled flag; it carries the update time that the user saw, and a newer one is a conflict. A server name cannot be changed.
 - `ImportServersCommand` reads a CSV file of at most 2,000 servers. It adds new servers and updates listed ones, or returns the errors by row and saves nothing. See [the file format](../deployment/jea/README.md#fill-the-server-list).
 - `RequestServerCollectionCommand` contains only an optional environment name. Its handler queues one ReadOnly DryRun job for each enabled server under one run ID, in one transaction. It skips servers whose last collection is still open and returns how many. It cancels a job that no Worker took within 24 hours.
 - `CompleteServerCollectionCommand` validates the fenced DryRun lease, stores the validated inventory of one server, completes the job, removes the lease, and audits, all in one commit. A repeat by the same lease changes nothing.
 - `FailServerCollectionCommand` ends the job of one server with an outcome and a reason in one commit.
+- `AddPatchBaselineCommand` and `UpdatePatchBaselineCommand` save the lowest acceptable revision and its release date for one Windows build, with an audit event. An update fails when the baseline changed since it was read.
+- `GetPatchReportHandler` compares the last successful answer of every enabled server with the baselines, using the database time.
 
-`AddApplication` registers the queries, Worker, queue, lease, report, and collection-result handlers for both hosts. `AddWebPortalApplication` adds the requests, approval, and server list handlers for Web only. The handlers for the draft, target, parameter, submit, transition, and unleased completion commands are covered by tests but are not registered in either host.
+`AddApplication` registers the queries, Worker, queue, lease, report, and collection-result handlers for both hosts. `AddWebPortalApplication` adds the requests, approval, server list, and patch report handlers for Web only. The handlers for the draft, target, parameter, submit, transition, and unleased completion commands are covered by tests but are not registered in either host.
 
 Handlers load required entities, validate related references, perform the domain operation, construct safe audit events, update repositories, write success audit events, and commit only after the operation succeeds. Domain or application validation failures therefore do not produce misleading success audit records or commits.
 
@@ -37,7 +39,7 @@ Accepted clears write `JobParameterCleared` rather than misleading set semantics
 
 ## Boundaries
 
-`IJobRepository`, `IScriptDefinitionRepository`, `IWorkerNodeRepository`, `ICredentialReferenceRepository`, and `IJobReportRepository` are domain-specific async interfaces. `IManagedServerRepository` loads and stages servers, and `IServerCollectionRepository` links a job to its run and stages the result. `IPortalOverviewReader` is the read-only source of the dashboard, job list, Workers, server list, and collection pages; its job and collection methods take the requester whose rows may be returned. `IJobAuthorizationResourceReader` loads authorization fields for many jobs at once. `IJobRepository.ListAwaitingApprovalAsync` and `IJobReportRepository.ListLocalHostInventoryAsync` are bounded read methods; neither permits generic listing. `ICredentialReferenceRepository` is used only to verify that a supplied secure parameter references an existing enabled credential reference; it does not return or store raw credential values. `IJobReportRepository` adds immutable typed reports and supports lookup by report or job ID; it intentionally exposes no update operation. `IAuditWriter` records audit events, `IUnitOfWork` defines the commit boundary, `IClock` supplies process-local time for scheduling and bounded elapsed windows, `IWorkerCoordinationClock` supplies shared authoritative time for persisted job and distributed worker state, `ICurrentUser` represents the authenticated Web actor, and `IJobFingerprintService` is implemented by Application from trusted persisted inputs.
+`IJobRepository`, `IScriptDefinitionRepository`, `IWorkerNodeRepository`, `ICredentialReferenceRepository`, and `IJobReportRepository` are domain-specific async interfaces. `IManagedServerRepository` loads and stages servers, and `IServerCollectionRepository` links a job to its run and stages the result. `IPatchBaselineRepository` loads and stages patch baselines. `IPortalOverviewReader` is the read-only source of the dashboard, job list, Workers, server list, collection, and patch report pages; its job and collection methods take the requester whose rows may be returned. `IJobAuthorizationResourceReader` loads authorization fields for many jobs at once. `IJobRepository.ListAwaitingApprovalAsync` and `IJobReportRepository.ListLocalHostInventoryAsync` are bounded read methods; neither permits generic listing. `ICredentialReferenceRepository` is used only to verify that a supplied secure parameter references an existing enabled credential reference; it does not return or store raw credential values. `IJobReportRepository` adds immutable typed reports and supports lookup by report or job ID; it intentionally exposes no update operation. `IAuditWriter` records audit events, `IUnitOfWork` defines the commit boundary, `IClock` supplies process-local time for scheduling and bounded elapsed windows, `IWorkerCoordinationClock` supplies shared authoritative time for persisted job and distributed worker state, `ICurrentUser` represents the authenticated Web actor, and `IJobFingerprintService` is implemented by Application from trusted persisted inputs.
 
 No generic repository or SQL terminology is exposed through Application. SQL Server implementations remain entirely in Infrastructure. Repository methods load or stage tracked aggregate graphs and propagate cancellation; they do not commit. The scoped `IUnitOfWork` performs the one atomic commit for aggregate, typed report, lease, and audit changes.
 
@@ -55,7 +57,7 @@ Domain and application boundaries reject undefined enum values before they can b
 
 `LocalHostInventoryReportResponse` exposes the immutable typed report envelope and bounded payload from the reviewed report schema. Raw stdout, raw JSON, script paths, execution working files, lease credentials, and database entities do not cross the Contracts boundary. The protected Web report view projects only its safe presentation subset and deliberately omits provenance identifiers and digest.
 
-`ServerSummaryResponse`, `ServerCollectionRunResponse`, and `ServerCollectionResponse` carry the server list, the runs with their counts, and the typed result of one server. The inventory values are null until the server has answered.
+`ServerSummaryResponse`, `ServerCollectionRunResponse`, and `ServerCollectionResponse` carry the server list, the runs with their counts, and the typed result of one server. The inventory values are null until the server has answered. `ServerPatchStateResponse` carries one enabled server with its last successful answer for the patch report.
 
 ## Worker and queue contracts
 

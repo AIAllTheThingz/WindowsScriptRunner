@@ -106,4 +106,19 @@ others see only their own.
 
 A server whose last collection is still open is skipped. If no Worker takes a job within 24 hours, the next
 request cancels and replaces it. Collected values are Windows name and edition, build and revision, last update
-date, last start and pending restart. The patch report that compares them with a baseline is not built yet.
+date, last start and pending restart.
+
+## Read the patch report
+
+After each Patch Tuesday an administrator opens **Administration**, then the patch baselines, and enters the lowest
+acceptable revision and its release date for each Windows build. **Patch report** then shows every enabled server:
+
+| Result | Meaning |
+| --- | --- |
+| Current | At or above the baseline |
+| Behind | Below the baseline, with the days since that update was released |
+| Unknown build | No baseline for this Windows build |
+| No recent data | The last successful answer is older than 7 days, or there is none |
+
+A server that waits for a restart keeps its old revision until it restarts, so the report shows that beside the
+result. The report covers Windows updates only, not SQL Server or other products.

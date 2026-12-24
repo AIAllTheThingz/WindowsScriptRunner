@@ -10,7 +10,7 @@ Responsibilities include:
 - worker registration, heartbeat, fenced lease, queue, and recovery handlers;
 - audit, clock, authenticated-current-user, trusted fingerprint, repository, and unit-of-work abstractions;
 - package-specific atomic Local Host Inventory report completion and typed report queries; and
-- the server list, its CSV import, and server collection requests and results.
+- the server list, its CSV import, server collection requests and results, patch baselines, and the patch report.
 
 Handlers validate before staging mutations, write only bounded non-sensitive audit metadata, and commit through `IUnitOfWork`. Sensitive parameter classification comes from the pinned immutable `ScriptParameterDefinition`, never from stored job bindings.
 

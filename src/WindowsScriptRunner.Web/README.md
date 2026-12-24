@@ -11,7 +11,7 @@ Windows Negotiate is the only production authentication scheme. The fallback pol
 Protected portal pages include:
 
 - `/Account/SignOut` and `/AccessDenied` safe session/denial guidance;
-- `/Administration` under the Administrator policy, with the server list, its edit page and its CSV import ([file format](../../deployment/jea/README.md#fill-the-server-list));
+- `/Administration` under the Administrator policy, with the server list, its edit page and its CSV import ([file format](../../deployment/jea/README.md#fill-the-server-list)), and the patch baselines;
 - `/Jobs/Details/{jobId:guid}` after job resource authorization;
 - `/` dashboard with job counts, Worker counts, and recent jobs, limited to what the user may view;
 - `/Jobs` for the paged job list, filtered by status, under the View job rule;
@@ -21,7 +21,8 @@ Protected portal pages include:
   parameterless, ReadOnly/DryRun Local Host Inventory package; the canonical authenticated actor is
   supplied by `ICurrentUser` and the request queues the eligible local Worker atomically;
 - `/Collections` for server collection runs, `/Collections/Details/{runId:guid}` for the result of each server, and `/Collections/Request` for an antiforgery-protected `WindowsScriptRunner.JobOperator` request;
-- `/Reports/LocalHostInventory` and `/Reports/LocalHostInventory/Details/{reportId:guid}` for safe typed inventory list, lookup, and detail; and
+- `/Reports/LocalHostInventory` and `/Reports/LocalHostInventory/Details/{reportId:guid}` for safe typed inventory list, lookup, and detail;
+- `/Reports/Patches` under the ReportReader policy, with filters and a CSV download; and
 - `/Approvals` and `/Approvals/Review/{jobId:guid}` for authorized antiforgery-protected approval/rejection review.
 
 `/Scripts`, `/Audit` and `/Privacy` are authenticated placeholder pages without data and are not in the navigation.

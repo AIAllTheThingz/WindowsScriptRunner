@@ -14,12 +14,12 @@ Infrastructure implements the Application persistence contracts with EF Core and
 
 Call `services.AddInfrastructure(configuration)` from a composition root. Configure `ConnectionStrings:WindowsScriptRunner`. `Persistence:ApplyMigrationsOnStartup` defaults to `false`; prefer applying reviewed migration artifacts before production startup.
 
-The six migrations provide initial persistence, `JobLeases` with `JobLeaseFencingSequence`, the immutable `JobReports` envelope with its typed `LocalHostInventoryReports` detail, accepted DryRun evidence with the report-list index, `Servers`, and `ServerCollections`.
+The seven migrations provide initial persistence, `JobLeases` with `JobLeaseFencingSequence`, the immutable `JobReports` envelope with its typed `LocalHostInventoryReports` detail, accepted DryRun evidence with the report-list index, `Servers`, `ServerCollections`, and `PatchBaselines`.
 
 Queue projections load only bounded identifiers and routing metadata; full trusted aggregates are loaded inside Application handlers. Repositories and queue sources never commit. `SqlUnitOfWork` remains the single production `SaveChangesAsync` boundary.
 
 `SqlJobReportRepository` supports only add and bounded typed Local Host Inventory lookup/list operations; no update method exists. `SqlJobRepository` also supplies the bounded `AwaitingApproval` list used by the protected portal. The report schema stores no raw stdout, stderr, or JSON payload and independently enforces metadata, provenance, typed bounds, deterministic uniqueness, and supported architecture. No identity, session, or fingerprint record is persisted.
 
-`SqlManagedServerRepository` and `SqlServerCollectionRepository` store the server list and collection results. `SqlPortalOverviewReader` serves the dashboard, job list, Workers, server list, and collection pages with bounded, untracked queries.
+`SqlManagedServerRepository`, `SqlServerCollectionRepository`, and `SqlPatchBaselineRepository` store the server list, collection results, and patch baselines. `SqlPortalOverviewReader` serves the dashboard, job list, Workers, server list, and collection pages with bounded, untracked queries, and reads every enabled server with its last answer in one query for the patch report.
 
 See [SQL Server persistence](../../docs/sql-server-persistence.md), [database schema](../../docs/database-schema.md), and [database migrations](../../docs/database-migrations.md).
