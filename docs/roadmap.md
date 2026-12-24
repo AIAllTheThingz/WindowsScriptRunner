@@ -1,7 +1,7 @@
 # Windows Script Runner roadmap
 
 This is the single source of truth for project status and execution order. Its direction was reset on
-2026-12-21. It was last reconciled on 2026-12-24 against `main` at `b268346` (PR #28).
+2026-12-21. It was last reconciled on 2026-12-24 against `main` at `b268346` (PR #28) and the open PR #29.
 
 ## Direction
 
@@ -22,7 +22,7 @@ Step 4 is delivered in four pull requests:
 | --- | --- | --- |
 | 1 | Server list with CSV import and audit | Complete ([PR #25](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/25)) |
 | 2 | Read-only collection through a restricted endpoint on each server | Complete ([PR #28](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/28)); passed in a test domain, off by default until the pilot |
-| 3 | Patch report: baselines, report page, and CSV download | In review |
+| 3 | Patch report: baselines, report page, and CSV download | In review ([PR #29](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/29)) |
 | 4 | Nightly schedule and data retention | Planned |
 
 [`Install-ServerPrerequisites.ps1`](../PSScripts/Install-ServerPrerequisites.ps1) ([PR #26](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/26),

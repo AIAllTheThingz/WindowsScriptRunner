@@ -1,14 +1,14 @@
 # Windows Script Runner handoff
 
-**24 December 2026 · main at [b268346](https://github.com/AIAllTheThingz/WindowsScriptRunner/commit/b268346), plus the patch report in review**
+**24 December 2026 · main at [b268346](https://github.com/AIAllTheThingz/WindowsScriptRunner/commit/b268346), plus open [PR #29](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/29)**
 
-**Direction:** grow this into a tool for the team and about 800 servers, with a server inventory, remote targets and patch-level reports. Work proceeds in four steps. The first three are complete: the test environment, hardened installers and the portal pages. Step 4 is remote inventory and patch reporting. Its server list and collection are merged, the patch report is in review, and the schedule has not started. The [roadmap](docs/roadmap.md#direction) tracks them.
+**Direction:** grow this into a tool for the team and about 800 servers, with a server inventory, remote targets and patch-level reports. Work proceeds in four steps. The first three are complete: the test environment, hardened installers and the portal pages. Step 4 is remote inventory and patch reporting. Its server list and collection are merged, the patch report is in PR #29, and the schedule has not started. The [roadmap](docs/roadmap.md#direction) tracks them.
 
-**Next development action:** review and merge the patch report, then add the nightly schedule and data retention. Collection [passed in the test domain](docs/validation-report.md#server-collection-in-a-test-domain) on 24 December 2026 with real Kerberos, a managed service account and the endpoint.
+**Next development action:** review and merge PR #29, then add the nightly schedule and data retention. Collection [passed in the test domain](docs/validation-report.md#server-collection-in-a-test-domain) on 24 December 2026 with real Kerberos, a managed service account and the endpoint.
 
 **Production is still blocked at Phase 9B.** Development continues in parallel. The next production action is for the release owner to open a protected change record, identify the representative Windows Server/IIS and SQL Server environment, and secure named owners and a maintenance window. Production approval, pilot and release are outstanding.
 
-Use the [roadmap](docs/roadmap.md) for scope and sequencing and the [deployment runbook](docs/phase-9-deployment.md) for the acceptance record and exact procedures. Update the roadmap when scope or milestone status changes. This handoff records the state at the commit above and the patch report change that follows it.
+Use the [roadmap](docs/roadmap.md) for scope and sequencing and the [deployment runbook](docs/phase-9-deployment.md) for the acceptance record and exact procedures. Update the roadmap when scope or milestone status changes. This handoff records the state at the commit above and PR #29.
 
 ## What ships together
 
@@ -44,7 +44,7 @@ The [merged pull requests](https://github.com/AIAllTheThingz/WindowsScriptRunner
 | Step 4 · #24–25 | Accepted design for remote inventory (ADR 0010), then the server list with CSV import and audit. |
 | Server preparation · #26–27 | `Install-ServerPrerequisites.ps1` for six server roles, including SQL Server setup from a remote session. |
 | Step 4 · #28 | Server collection: endpoint scripts, second package, strict parser, Collections pages, migration `AddServerCollections`, and a migration-script fix for `QUOTED_IDENTIFIER`. |
-| Step 4 · in review | Patch report: baselines with audit, report page with filters and CSV download, and migration `AddPatchBaselines`. |
+| Step 4 · #29, open | Patch report: baselines with audit, report page with filters and CSV download, and migration `AddPatchBaselines`. |
 
 ## Validation at this baseline
 
@@ -100,7 +100,7 @@ Remote targets, the server inventory and the patch-level report are scheduled as
 
 - [x] [Validate the endpoint](deployment/jea/README.md) in the test domain. Passed on 24 December 2026; a signed module is still untested.
 - [ ] Settle the open points in ADR 0010, then run a pilot of about 10 servers.
-- [ ] Review and merge the patch report: baselines, report page and CSV download.
+- [ ] Merge PR #29, the patch report: baselines, report page and CSV download.
 - [ ] Add the nightly schedule and data retention.
 
 Other reviewed local ReadOnly packages, discovery beyond the compiled allowlist, further typed report families and side-effecting automation are unscheduled. Each needs separate design, threat analysis, authorization, failure recovery, tests and approval. Arbitrary script upload and command execution are outside the product plan.
