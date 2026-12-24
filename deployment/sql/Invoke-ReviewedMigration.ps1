@@ -87,10 +87,12 @@ if ($PSCmdlet.ShouldProcess("$ServerInstance/$Database", "Create and verify a CO
     )
     $backupVerified = $true
 
+    # -I turns on QUOTED_IDENTIFIER, which the filtered index needs and sqlcmd turns off.
     Invoke-DeploymentNativeCommand $sqlcmd.Source @(
         '-S', $ServerInstance,
         '-d', $Database,
         '-E',
+        '-I',
         '-b',
         '-i', $resolvedSqlScriptPath
     )

@@ -1,10 +1,12 @@
 # Windows Script Runner handoff
 
-**21 December 2026 · main · [536ab98](https://github.com/AIAllTheThingz/WindowsScriptRunner/commit/536ab98)**
+**24 December 2026 · main at [3dd657b](https://github.com/AIAllTheThingz/WindowsScriptRunner/commit/3dd657b), plus open [PR #28](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/28)**
 
-**Direction:** grow this into a tool for the team and about 800 servers, with a server inventory, remote targets and patch-level reports. Work proceeds in four steps: accept the test environment, harden the installers, build the portal pages, then design and build remote inventory and patch reporting. The [roadmap](docs/roadmap.md#direction) tracks them.
+**Direction:** grow this into a tool for the team and about 800 servers, with a server inventory, remote targets and patch-level reports. Work proceeds in four steps. The first three are complete: the test environment, hardened installers and the portal pages. Step 4 is remote inventory and patch reporting. Its server list is merged and its collection is in PR #28; the patch report and the schedule have not started. The [roadmap](docs/roadmap.md#direction) tracks them.
 
-**Production is still blocked at Phase 9B.** Development continues in parallel. The application and deployment tools are merged. The next action is for the release owner to open a protected change record, identify the representative Windows Server/IIS and SQL Server environment, and secure named owners and a maintenance window. Production approval, pilot and release are outstanding.
+**Next development action:** merge PR #28, then build the patch report. Collection [passed in the test domain](docs/validation-report.md#server-collection-in-a-test-domain) on 24 December 2026 with real Kerberos, a managed service account and the endpoint.
+
+**Production is still blocked at Phase 9B.** Development continues in parallel. The next production action is for the release owner to open a protected change record, identify the representative Windows Server/IIS and SQL Server environment, and secure named owners and a maintenance window. Production approval, pilot and release are outstanding.
 
 Use the [roadmap](docs/roadmap.md) for scope and sequencing and the [deployment runbook](docs/phase-9-deployment.md) for the acceptance record and exact procedures. Update the roadmap when scope or milestone status changes. This handoff records the state at the commit above.
 
@@ -12,7 +14,12 @@ Use the [roadmap](docs/roadmap.md) for scope and sequencing and the [deployment 
 
 The .NET 10 Razor Pages portal authenticates users through Windows Negotiate and authorizes by group SID. SQL Server stores jobs, leases, audit evidence and typed reports. A Windows Worker claims supported jobs and runs a reviewed script in a bounded PowerShell 7.4+ child process. Process isolation provides execution limits, with no OS sandbox.
 
-The only executable package is **windows.local-host-inventory 1.0.0**. It is hash-pinned, local to the approved Worker, parameterless, ReadOnly and DryRun-only. Keep startup migrations, inventory enablement and startup registration disabled by default. The portal supports a fixed inventory request and authorized typed report views. It provides no arbitrary commands, uploads or raw-output downloads. Remote targets are planned and do not exist yet.
+Two packages are executable. Both are hash-pinned, ReadOnly, DryRun-only and off by default:
+
+- **windows.local-host-inventory 1.0.0** reads the approved Worker's own host and has no parameters.
+- **windows.remote-server-inventory 1.0.0** reads one listed server through a restricted endpoint. It signs in with Kerberos as the Worker's service account, and the Worker connects only to domains in its own configuration.
+
+Keep startup migrations, inventory enablement and startup registration disabled by default. The portal has a dashboard, job list, Workers page, server list with CSV import, collection requests and results, a fixed local inventory request, and authorized typed report views. It accepts no commands or scripts and offers no raw-output downloads. Neither package supports Execute, so nothing reaches the approval queue yet.
 
 ## Completed work
 
@@ -30,10 +37,19 @@ The [merged pull requests](https://github.com/AIAllTheThingz/WindowsScriptRunner
 | Maintenance · #11–16 | Governance pilot and pinned baseline, redundant code and asset cleanup, SQL test configuration and Release suite fixes, roadmap reconciliation. |
 | 9B implementation · #17 | Target-machine checks, native IIS and Hosting Bundle preflight, certificate/SNI and backup verification, authenticated submission pinned to one Worker. |
 | Build and resilience · #18 | Updated .NET packages and SQL client, added Windows CI, removed root AGENTS.md and retained scoped deployment and PowerShell instructions. Worker retries heartbeat failures through SQL outages and pauses claims until heartbeat persistence succeeds. |
+| Step 1 · #19 and #21 | One-command test environment, optional external JSON configuration for both hosts, live acceptance, opt-in inventory job, Pester in CI, and a fix for conflicts between Worker heartbeats and job requests. |
+| Access fix · #20 | The Administration page now enforces the Administrator policy. |
+| Step 2 · #22 | Installers lock down their folders, refuse folders that ordinary users can change, and the Worker installer is tested with a real service in CI. |
+| Step 3 · #23 | Dashboard, paged job list and Workers page. The inventory request moved to `/Jobs/Request`. |
+| Step 4 · #24–25 | Accepted design for remote inventory (ADR 0010), then the server list with CSV import and audit. |
+| Server preparation · #26–27 | `Install-ServerPrerequisites.ps1` for six server roles, including SQL Server setup from a remote session. |
+| Step 4 · #28, open | Server collection: endpoint scripts, second package, strict parser, Collections pages, migration `AddServerCollections`, and a migration-script fix for `QUOTED_IDENTIFIER`. |
 
 ## Validation at this baseline
 
-[Windows CI](https://github.com/AIAllTheThingz/WindowsScriptRunner/actions/runs/50931234383) passed restore, format verification, Release build and **772 tests with zero failures or skips** on Windows Server 2025 with SQL LocalDB. Counts were 425 unit, 117 security, 110 PowerShell, 59 SQL Server, 58 Worker and 3 integration. [CodeQL](https://github.com/AIAllTheThingz/WindowsScriptRunner/actions/runs/50931246554) also passed.
+[Windows CI for 621a0a7](https://github.com/AIAllTheThingz/WindowsScriptRunner/actions/runs/51504750272) passed restore, format verification, Release build and **867 .NET tests with zero failures or skips** on Windows Server 2025 with SQL LocalDB: 483 unit, 127 security, 118 PowerShell, 72 SQL Server, 64 Worker and 3 integration. It also passed 29 setup and 75 deployment Pester tests. [CodeQL](https://github.com/AIAllTheThingz/WindowsScriptRunner/actions/runs/51504746390) passed. `main` at 3dd657b passed [CI](https://github.com/AIAllTheThingz/WindowsScriptRunner/actions/runs/51485845053) and [CodeQL](https://github.com/AIAllTheThingz/WindowsScriptRunner/actions/runs/51485843804).
+
+On Windows Server 2022 test servers, the prerequisites script ran on eight servers and all six migrations were applied to a SQL Server 2022 database. No endpoint, managed service account or Worker service has been installed there yet.
 
 [PR #18](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/18) reports recovery after separate SQL Server 2022 stop and freeze exercises with one Worker process. Installed-service recovery remains to be demonstrated. Use the [validation report](docs/validation-report.md) for earlier results and [development setup](docs/development-setup.md) and [validation commands](README.md#validate-the-solution) to reproduce checks. Revalidate the exact release candidate if it changes.
 
@@ -46,6 +62,8 @@ The live checks were completed on 21 December 2026 on Windows 11 with SQL Server
 - [x] Trusted HTTPS startup, rerun with data preserved, stop/restart, failure recovery, and adoption of an existing database.
 - [x] The inventory job end to end: portal request, Worker claim, isolated execution, typed report. `-EnableInventory` turns it on; it stays off by default.
 - [x] Both Pester suites run in CI.
+
+The test environment covers the local package only. Server collection needs a domain and is set up separately.
 
 The checks found and fixed four defects: reruns failed without elevation, an old certificate with a missing key broke certificate selection, adoption collided with the registered Worker name, and a Worker heartbeat could make a valid job request or lease claim fail with a conflict.
 
@@ -77,7 +95,13 @@ Record each outcome, evidence location, reviewer and date against the same relea
 
 ## Remote targets and later work
 
-Remote targets, the server inventory and the patch-level report are scheduled as step 4 of the [roadmap](docs/roadmap.md#direction). [ADR 0010](docs/decisions/0010-remote-server-inventory-and-patch-reports.md) holds the accepted design, including how credentials are handled, and the points to settle before collection is built.
+Remote targets, the server inventory and the patch-level report are scheduled as step 4 of the [roadmap](docs/roadmap.md#direction). [ADR 0010](docs/decisions/0010-remote-server-inventory-and-patch-reports.md) holds the accepted design, including how credentials are handled. What remains, in order:
+
+- [ ] Merge PR #28.
+- [x] [Validate the endpoint](deployment/jea/README.md) in the test domain. Passed on 24 December 2026; a signed module is still untested.
+- [ ] Settle the open points in ADR 0010, then run a pilot of about 10 servers.
+- [ ] Build the patch report: baselines, report page and CSV download.
+- [ ] Add the nightly schedule and data retention.
 
 Other reviewed local ReadOnly packages, discovery beyond the compiled allowlist, further typed report families and side-effecting automation are unscheduled. Each needs separate design, threat analysis, authorization, failure recovery, tests and approval. Arbitrary script upload and command execution are outside the product plan.
 

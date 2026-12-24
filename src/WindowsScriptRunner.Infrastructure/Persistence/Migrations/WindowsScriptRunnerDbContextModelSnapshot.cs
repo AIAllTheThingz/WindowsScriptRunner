@@ -922,6 +922,64 @@ namespace WindowsScriptRunner.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("WindowsScriptRunner.Infrastructure.Persistence.Entities.ServerCollectionEntity", b =>
+                {
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("Build")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("CollectedUtc")
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.Property<string>("Failure")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset?>("LastStartUtc")
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.Property<DateOnly?>("LastUpdateDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("OsEdition")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("OsName")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<bool?>("RestartPending")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("Revision")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ServerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("JobId");
+
+                    b.HasIndex("RunId")
+                        .HasDatabaseName("IX_ServerCollections_RunId");
+
+                    b.HasIndex("ServerId");
+
+                    b.ToTable("ServerCollections", "wsr", t =>
+                        {
+                            t.HasCheckConstraint("CK_ServerCollections_Failure", "[Failure] COLLATE Latin1_General_100_BIN2 IN ('Unreachable','AccessDenied','InvalidAnswer','EndpointMissing')");
+
+                            t.HasCheckConstraint("CK_ServerCollections_Inventory", "([CollectedUtc] IS NULL AND [OsName] IS NULL AND [OsEdition] IS NULL AND [Build] IS NULL AND [Revision] IS NULL AND [LastUpdateDate] IS NULL AND [LastStartUtc] IS NULL AND [RestartPending] IS NULL) OR ([Failure] IS NULL AND [CollectedUtc] IS NOT NULL AND LEN([OsName]) > 0 AND LEN([OsEdition]) > 0 AND [Build] > 0 AND [Revision] >= 0 AND [LastStartUtc] IS NOT NULL AND [RestartPending] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ServerCollections_RunId", "[RunId] <> '00000000-0000-0000-0000-000000000000'");
+                        });
+                });
+
             modelBuilder.Entity("WindowsScriptRunner.Infrastructure.Persistence.Entities.ServerEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -937,6 +995,9 @@ namespace WindowsScriptRunner.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("bit");
+
+                    b.Property<Guid?>("LastCollectionJobId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -958,6 +1019,8 @@ namespace WindowsScriptRunner.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetimeoffset(7)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("LastCollectionJobId");
 
                     b.HasIndex("Name")
                         .IsUnique()
@@ -1238,6 +1301,33 @@ namespace WindowsScriptRunner.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("ScriptVersion");
+                });
+
+            modelBuilder.Entity("WindowsScriptRunner.Infrastructure.Persistence.Entities.ServerCollectionEntity", b =>
+                {
+                    b.HasOne("WindowsScriptRunner.Infrastructure.Persistence.Entities.JobEntity", "Job")
+                        .WithOne()
+                        .HasForeignKey("WindowsScriptRunner.Infrastructure.Persistence.Entities.ServerCollectionEntity", "JobId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("WindowsScriptRunner.Infrastructure.Persistence.Entities.ServerEntity", "Server")
+                        .WithMany()
+                        .HasForeignKey("ServerId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Job");
+
+                    b.Navigation("Server");
+                });
+
+            modelBuilder.Entity("WindowsScriptRunner.Infrastructure.Persistence.Entities.ServerEntity", b =>
+                {
+                    b.HasOne("WindowsScriptRunner.Infrastructure.Persistence.Entities.JobEntity", null)
+                        .WithMany()
+                        .HasForeignKey("LastCollectionJobId")
+                        .OnDelete(DeleteBehavior.NoAction);
                 });
 
             modelBuilder.Entity("WindowsScriptRunner.Infrastructure.Persistence.Entities.WorkerCapabilityEntity", b =>

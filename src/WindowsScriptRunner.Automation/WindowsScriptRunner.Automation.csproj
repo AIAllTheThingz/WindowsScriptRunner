@@ -18,6 +18,10 @@
           CopyToOutputDirectory="PreserveNewest"
           CopyToPublishDirectory="PreserveNewest"
           TargetPath="automation\windows.local-host-inventory\1.0.0\Collect-LocalHostInventory.ps1" />
+    <None Include="Artifacts\windows.remote-server-inventory\1.0.0\Collect-RemoteServerInventory.ps1"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          TargetPath="automation\windows.remote-server-inventory\1.0.0\Collect-RemoteServerInventory.ps1" />
   </ItemGroup>
 
 </Project>

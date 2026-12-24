@@ -1,6 +1,6 @@
 # Worker queue
 
-The Worker provides durable lease coordination and, when enabled, exactly one production handler for the pinned `windows.local-host-inventory` `1.0.0` DryRun route. Valid output is persisted only as the Phase 7 typed report. Registration is disabled by default; with the package disabled, the supported route set is empty, candidate discovery is skipped, and no queued job is leased.
+The Worker provides durable lease coordination and one production handler for each enabled package: `windows.local-host-inventory` `1.0.0` and `windows.remote-server-inventory` `1.0.0`, both DryRun only. Valid output is persisted only as a typed result. Both packages are disabled by default; with both disabled, the supported route set is empty, candidate discovery is skipped, and no queued job is leased.
 
 ## Startup and liveness
 
@@ -32,13 +32,13 @@ Eligible work is:
 - without an active lease; and
 - with a `ScriptVersionId` in the exact handler-supported route set.
 
-The production registry contains only `(DryRun, windows.local-host-inventory 1.0.0 version ID)`. Unsupported versions are excluded by SQL rather than claimed and released repeatedly. Ordering is FIFO-like and deterministic: `UpdatedUtc`, `CreatedUtc`, then `JobId`. No priority or scheduling model is added.
+The production registry contains the DryRun route of each enabled package and nothing else. A Local Host Inventory job is returned only to the Worker named in its `worker:<guid>` target. A server collection job may be taken by any Worker that has the remote package enabled. Unsupported versions are excluded by SQL rather than claimed and released repeatedly. Ordering is FIFO-like and deterministic: `UpdatedUtc`, `CreatedUtc`, then `JobId`. No priority or scheduling model is added.
 
 ## Backoff and concurrency
 
 Empty queue and persistence failure each keep independent exponential state. Both start at `QueuePollingIntervalMilliseconds`, double to their configured maximum, and add bounded ±10% jitter without exceeding the maximum. Successful database access resets persistence backoff; a successful claim resets empty backoff. Randomness and delays are injectable for deterministic tests.
 
-`MaxConcurrentJobs` is local to one Worker process and is bounded from 1 through 32. A candidate query and claim count never exceed available slots. Every dispatch task is tracked; completion, failure, and cancellation are observed, and a completed dispatch releases its local slot. No global static semaphore, fire-and-forget `Task.Run`, or overlapping uncontrolled poll loop is used.
+`MaxConcurrentJobs` is local to one Worker process and is bounded from 1 through 32. A candidate query and claim count never exceed available slots. Every dispatch task is tracked; completion, failure, and cancellation are observed, and a completed dispatch releases its local slot. For server collection it is the number of servers collected at once. No global static semaphore, fire-and-forget `Task.Run`, or overlapping uncontrolled poll loop is used.
 
 ## Dispatch, renewal, and return invariant
 
@@ -46,9 +46,11 @@ The handler receives `ClaimedJobWork`: job ID, work kind, pinned script-version 
 
 A successful handler must have removed its lease through an explicit lifecycle completion or safe release. If it returns with the lease still current, the Worker logs an invariant violation and attempts release only if work remains unstarted. Active work is left for expiration recovery.
 
-The production handler independently revalidates the current fenced lease, loads the pinned job and script aggregate only after ownership is established, and uses fresh scopes for every lifecycle mutation. Controlled failure outcomes remove the lease. Caller cancellation terminalizes only while the same lease is current; lease loss leaves recovery authoritative.
+Each production handler independently revalidates the current fenced lease, loads the pinned job and script aggregate only after ownership is established, and uses fresh scopes for every lifecycle mutation. Controlled failure outcomes remove the lease. Caller cancellation terminalizes only while the same lease is current; lease loss leaves recovery authoritative.
 
-For a code-zero inventory execution, Automation first sends the complete bounded result to the strict Reporting parser. Malformed, truncated, stderr-producing, wrong-schema, or otherwise untrusted success output becomes a controlled failed DryRun and creates no report. A valid typed result goes to the package-specific Application completion command. That command atomically inserts the deterministic typed report, moves the ReadOnly job to `Completed`, deletes the lease, and writes the bounded audit event. An uncertain or concurrent commit is retried through fresh scopes; an already committed exact report is idempotent success, while any content or provenance mismatch remains a conflict. Worker itself never parses inventory JSON or owns report persistence rules.
+For a code-zero Local Host Inventory execution, Automation first sends the complete bounded result to the strict Reporting parser. Malformed, truncated, stderr-producing, wrong-schema, or otherwise untrusted success output becomes a controlled failed DryRun and creates no report. A valid typed result goes to the package-specific Application completion command. That command atomically inserts the deterministic typed report, moves the ReadOnly job to `Completed`, deletes the lease, and writes the bounded audit event. An uncertain or concurrent commit is retried through fresh scopes; an already committed exact report is idempotent success, while any content or provenance mismatch remains a conflict. Worker itself never parses inventory JSON or owns report persistence rules.
+
+The remote handler works the same way with its own parser. Before PowerShell starts, it also checks the server name against `AllowedDomainSuffixes` and that the server is still enabled; otherwise the job ends as `Blocked`. Its result, or its failure reason, is saved in the transaction that ends the job. See [architecture](architecture.md#remote-server-collection).
 
 ## Shutdown
 
@@ -75,14 +77,17 @@ Host cancellation stops polling and acquisition first, signals all tracked handl
 | `AllowEphemeralNodeId` | false | Development-only explicit opt-in |
 | `Capabilities` | empty | Unique case-insensitive names |
 
-Automation composition adds two disabled-by-default package flags outside the Worker section:
+Automation composition adds these options outside the Worker section. Both packages are disabled by default:
 
 | Option | Default | Rule |
 |---|---:|---|
-| `Automation:LocalHostInventory:Enabled` | false | Registers only the reviewed handler and PowerShell boundary |
+| `Automation:LocalHostInventory:Enabled` | false | Registers only the local handler and the PowerShell boundary |
 | `Automation:LocalHostInventory:RegisterOnStartup` | false | Requires `Enabled=true`; creates the exact package if absent and otherwise verifies an exact match |
+| `Automation:RemoteServerInventory:Enabled` | false | Registers only the remote handler and the PowerShell boundary; requires `AllowedDomainSuffixes` |
+| `Automation:RemoteServerInventory:RegisterOnStartup` | false | Same rule as for the local package |
+| `Automation:RemoteServerInventory:AllowedDomainSuffixes` | empty | List of full DNS domains, for example `contoso.com`; the Worker does not start when it is empty and the package is enabled |
 
-When enabled, `PowerShellExecution:AllowedScriptRoot` must be the absolute directory containing `windows.local-host-inventory\1.0.0\Collect-LocalHostInventory.ps1`; `WorkingRoot` must be a separate absolute non-overlapping directory. The configured PowerShell minimum version cannot be lower than the package-pinned `7.4.0`. The artifact is copied under `automation\...` in build and publish output, so an operator commonly selects the output `automation` directory as the allowed root. No configuration key can change package identity, version, relative path, SHA-256, phases, or parameter allowlist.
+When enabled, `PowerShellExecution:AllowedScriptRoot` must be the absolute directory that contains the `windows.local-host-inventory\1.0.0` or `windows.remote-server-inventory\1.0.0` folder of each enabled package; `WorkingRoot` must be a separate absolute non-overlapping directory. The configured PowerShell minimum version cannot be lower than the package-pinned `7.4.0`, and the configured maximum timeout cannot be lower than 60 seconds. The [artifact installer](../deployment/powershell/README.md) places the files under `<InstallRoot>\automation`, so that folder is the allowed root on a deployed Worker. Build and publish output holds the same `automation` folder for development use. No configuration key can change package identity, version, relative path, SHA-256, phases, or parameter allowlist.
 
 ## Observability
 

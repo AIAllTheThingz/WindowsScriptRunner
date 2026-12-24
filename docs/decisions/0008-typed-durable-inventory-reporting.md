@@ -33,3 +33,7 @@ The typed read path returns one immutable Contracts DTO by report ID or job ID. 
 - PowerShell execution remains at least once; this ADR does not claim exactly-once external execution.
 - No CSV, HTML, text, upload, user schema, generic reporting, report mutation, or public download surface is introduced.
 - Phase 8 must add identity, authentication, authorization, and approval workflow before any Web report presentation.
+
+## Subsequent status
+
+Phase 8 added identity, authorization, and the protected Web views; see [ADR 0009](0009-windows-sid-identity-and-trusted-approval-evidence.md). [ADR 0010](0010-remote-server-inventory-and-patch-reports.md) stores the results of remote servers in their own typed table, not as a `JobReport`.

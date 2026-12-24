@@ -1,6 +1,6 @@
 # Authorization matrix
 
-Phase 8 authorization is based on authenticated Windows token SIDs and configured group SIDs. Browser-provided names, role claims, or form fields do not grant access. All listed resource decisions use the `JobDetailResponse` produced by Application and fail closed when identity mapping or the resource is unavailable.
+Authorization is based on authenticated Windows token SIDs and configured group SIDs. Browser-provided names, role claims, or form fields do not grant access. All listed resource decisions use the `JobDetailResponse` produced by Application and fail closed when identity mapping or the resource is unavailable.
 
 ## Policies
 
@@ -14,6 +14,8 @@ Phase 8 authorization is based on authenticated Windows token SIDs and configure
 | `WindowsScriptRunner.Administrator` | Administrator |
 
 Only static assets and the three health endpoints opt out of the fallback policy. `WindowsScriptRunner.Administrator` protects `/Administration` and the server list below it.
+
+The capabilities come from the `WindowsAuthorization` group SIDs. See [Windows authentication](windows-authentication.md#group-configuration).
 
 ## Job resource requirements
 
@@ -43,9 +45,13 @@ The review and decision requirements deliberately do not treat a group as eviden
 | `GET /Jobs` | Authenticated; pages through jobs under the View job rule: every job for ReportReader, Approver, or Administrator, otherwise only the user's own. |
 | `GET /Jobs/Request` | `WindowsScriptRunner.JobOperator`; presents the fixed Local Host Inventory request. |
 | `POST /Jobs/Request` | `WindowsScriptRunner.JobOperator` and antiforgery; atomically queues the fixed local, parameterless, ReadOnly/DryRun request using the canonical authenticated actor. |
+| `GET /Collections` | Authenticated; lists the latest 50 server collection runs under the View job rule. |
+| `GET /Collections/Details/{runId:guid}` | Authenticated plus the View job rule; pages through the servers of one run. Another user's run is not found. |
+| `GET` and `POST /Collections/Request` | `WindowsScriptRunner.JobOperator`; POST requires antiforgery and atomically queues one ReadOnly/DryRun job for each enabled server, or for each in one environment. |
 | `GET /Reports/LocalHostInventory` | Authenticated; lists at most 100 typed reports and filters each through View typed report. |
 | `GET /Reports/LocalHostInventory?JobId={jobId}` | Authenticated plus View typed report for that job. Unauthorized lookup is forbidden. |
 | `GET /Reports/LocalHostInventory/Details/{reportId:guid}` | Authenticated plus View typed report for the report's job. |
+| `GET /Scripts`, `GET /Audit`, `GET /Privacy` | Authenticated; placeholder pages without data. They are not in the navigation. |
 | `GET /Approvals` | Approver policy; lists at most 100 `AwaitingApproval` jobs. |
 | `GET /Approvals/Review/{jobId:guid}` | Approver policy plus Review and Decide resource requirements. |
 | `POST /Approvals/Review/{jobId:guid}?handler=Approve` | Same review/decision authorization and ASP.NET Core antiforgery validation. |
@@ -54,7 +60,7 @@ The review and decision requirements deliberately do not treat a group as eviden
 `/health`, `/health/live`, `/health/ready`, and static assets are anonymous application surfaces; the
 operator must explicitly verify these responses after IIS Windows Authentication is enabled. No route
 uploads scripts, dispatches a worker directly, retrieves credentials, starts PowerShell, downloads raw
-execution output, or supplies generic reporting. The Jobs request remains browser-parameterless and
+execution output, or supplies generic reporting. The Collections request accepts only an environment name; the servers come from the server list. The Jobs request remains browser-parameterless and
 targets exactly the approved Worker host whose stable `Worker:NodeId` matches
 `Automation:LocalHostInventory:ApprovedWorkerNodeId` (environment key
 `Automation__LocalHostInventory__ApprovedWorkerNodeId`). It stores one `worker:<canonical-guid>`

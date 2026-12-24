@@ -19,3 +19,7 @@ Expose one request-based interface whose script artifact cannot be publicly cons
 The application has no PowerShell SDK or runspace dependency, caller values never become command text, process output is bounded, and timeout/cancellation can terminate descendants. Nonzero exits remain ordinary structured results.
 
 Command-line values remain visible to OS inspection, so secrets are prohibited. Hash validation and Job Object assignment each retain a small race. Job Objects do not sandbox filesystem, registry, network, privileges, or PowerShell language behavior. Phase 6 supplies no secret delivery and passes no arguments for its reviewed package.
+
+## Subsequent status
+
+[ADR 0010](0010-remote-server-inventory-and-patch-reports.md) added a second reviewed package that uses this boundary unchanged. It passes one allowlisted, non-sensitive argument, the server name. No secret is passed.

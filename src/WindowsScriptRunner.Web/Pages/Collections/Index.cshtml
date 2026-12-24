@@ -1,0 +1,47 @@
+@page
+@model WindowsScriptRunner.Web.Pages.Collections.IndexModel
+@{
+    ViewData["Title"] = "Server collections";
+}
+
+<h1>Server collections</h1>
+<p>Read-only inventory collected from the servers in the server list. The latest @IndexModel.MaximumRuns runs are shown.</p>
+@if (Model.CanRequest)
+{
+    <p><a class="btn btn-primary" asp-page="/Collections/Request">Collect server inventory</a></p>
+}
+
+@if (Model.Runs.Count == 0)
+{
+    <p>No collections to show.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Requested (UTC)</th>
+                    <th scope="col">Requester</th>
+                    <th scope="col">Servers</th>
+                    <th scope="col">Collected</th>
+                    <th scope="col">Failed</th>
+                    <th scope="col">Open</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var run in Model.Runs)
+            {
+                <tr>
+                    <td><a asp-page="/Collections/Details" asp-route-runId="@run.RunId">@PortalOverview.FormatUtc(run.RequestedUtc)</a></td>
+                    <td>@run.RequestedBy</td>
+                    <td>@run.Servers</td>
+                    <td>@run.Succeeded</td>
+                    <td>@(run.Finished - run.Succeeded)</td>
+                    <td>@(run.Servers - run.Finished)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

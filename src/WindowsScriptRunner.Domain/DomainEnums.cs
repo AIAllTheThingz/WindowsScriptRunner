@@ -85,6 +85,15 @@ public enum JobReportType
     LocalHostInventory,
 }
 
+/// <summary>Why one server gave no inventory. Any other cause is shown by the job status alone.</summary>
+public enum ServerCollectionFailure
+{
+    Unreachable,
+    AccessDenied,
+    InvalidAnswer,
+    EndpointMissing,
+}
+
 public enum InventoryOsArchitecture
 {
     X86,

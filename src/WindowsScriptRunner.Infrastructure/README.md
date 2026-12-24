@@ -14,10 +14,12 @@ Infrastructure implements the Application persistence contracts with EF Core and
 
 Call `services.AddInfrastructure(configuration)` from a composition root. Configure `ConnectionStrings:WindowsScriptRunner`. `Persistence:ApplyMigrationsOnStartup` defaults to `false`; prefer applying reviewed migration artifacts before production startup.
 
-The current migration history provides initial persistence, `JobLeases` with `JobLeaseFencingSequence`, and durable reporting through the immutable `JobReports` envelope plus one-to-one typed `LocalHostInventoryReports` detail.
+The six migrations provide initial persistence, `JobLeases` with `JobLeaseFencingSequence`, the immutable `JobReports` envelope with its typed `LocalHostInventoryReports` detail, accepted DryRun evidence with the report-list index, `Servers`, and `ServerCollections`.
 
 Queue projections load only bounded identifiers and routing metadata; full trusted aggregates are loaded inside Application handlers. Repositories and queue sources never commit. `SqlUnitOfWork` remains the single production `SaveChangesAsync` boundary.
 
-`SqlJobReportRepository` supports only add and bounded typed Local Host Inventory lookup/list operations; no update method exists. `SqlJobRepository` also supplies the bounded `AwaitingApproval` list used by the protected portal. The report schema stores no raw stdout, stderr, or JSON payload and independently enforces metadata, provenance, typed bounds, deterministic uniqueness, and supported architecture. Phase 8 adds the `20260731165153_AddTrustedDryRunApprovalEvidence` migration for immutable accepted DryRun evidence and the report-list index; it does not add a persisted identity/session/fingerprint record.
+`SqlJobReportRepository` supports only add and bounded typed Local Host Inventory lookup/list operations; no update method exists. `SqlJobRepository` also supplies the bounded `AwaitingApproval` list used by the protected portal. The report schema stores no raw stdout, stderr, or JSON payload and independently enforces metadata, provenance, typed bounds, deterministic uniqueness, and supported architecture. No identity, session, or fingerprint record is persisted.
+
+`SqlManagedServerRepository` and `SqlServerCollectionRepository` store the server list and collection results. `SqlPortalOverviewReader` serves the dashboard, job list, Workers, server list, and collection pages with bounded, untracked queries.
 
 See [SQL Server persistence](../../docs/sql-server-persistence.md), [database schema](../../docs/database-schema.md), and [database migrations](../../docs/database-migrations.md).

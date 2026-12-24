@@ -1,0 +1,22 @@
+@page
+@model WindowsScriptRunner.Web.Pages.Collections.RequestModel
+@{
+    ViewData["Title"] = "Collect server inventory";
+}
+
+<h1>Collect server inventory</h1>
+<div class="scaffold-card">
+    <p>A Worker connects to each enabled server and reads its Windows version, update level, last start and pending restart. Nothing on the servers is changed.</p>
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <form method="post">
+        <label asp-for="Environment"></label>
+        <select asp-for="Environment" class="form-select">
+            <option value="">All enabled servers</option>
+            @foreach (var environment in Model.Environments)
+            {
+                <option value="@environment">@environment</option>
+            }
+        </select>
+        <button class="btn btn-primary mt-2" type="submit">Collect inventory</button>
+    </form>
+</div>

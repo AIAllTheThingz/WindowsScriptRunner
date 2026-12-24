@@ -58,3 +58,8 @@ The published standards could be selected and composed for a real mixed applicat
 - Correct Public-AI-Governance issue #66 so required disciplines are expanded for secondary profiles.
 - Continue to run Windows-native integration/trust validation in an appropriate Windows environment before production-readiness claims.
 - Reuse this record as the mixed-system downstream adoption input for Public-AI-Governance issue #41 and later maturity review while retaining failed/Blocked environment evidence exactly as observed.
+
+## Later change
+
+- The root `AGENTS.md` described above was removed in [PR #18](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/18). The scoped files for `deployment/` and `src/WindowsScriptRunner.PowerShell/` remain.
+- Windows CI has run the full test suite on Windows since the same pull request, which answers the second follow-up item for the automated tests. Representative IIS, Kerberos, and production validation is still outstanding.

@@ -1,6 +1,8 @@
 # Approval workflow
 
-Phase 8 presents the existing Domain/Application approval and rejection workflow through a thin authenticated Razor Pages interface. Web does not change job state directly, calculate policy, create an audit event, or acquire/release a lease.
+The portal presents the Domain/Application approval and rejection workflow through a thin authenticated Razor Pages interface. Web does not change job state directly, calculate policy, create an audit event, or acquire/release a lease.
+
+Only Execute requests need approval. Both current packages are DryRun-only and the portal has no other way to create a job, so the approval queue stays empty until a reviewed package supports Execute. The workflow is covered by automated tests.
 
 ## Review and decision sequence
 

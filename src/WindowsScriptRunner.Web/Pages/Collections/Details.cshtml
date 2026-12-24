@@ -1,0 +1,71 @@
+@page "{runId:guid}"
+@model WindowsScriptRunner.Web.Pages.Collections.DetailsModel
+@{
+    ViewData["Title"] = "Server collection";
+}
+
+<h1>Server collection</h1>
+<p>Requested @PortalOverview.FormatUtc(Model.Run.RequestedUtc) UTC by @Model.Run.RequestedBy.</p>
+<p>
+    @Model.Run.Servers servers: @Model.Run.Succeeded collected,
+    @(Model.Run.Finished - Model.Run.Succeeded) failed,
+    @(Model.Run.Servers - Model.Run.Finished) open.
+</p>
+@if (Model.Skipped > 0)
+{
+    <p role="status">@Model.Skipped servers were left out because an earlier collection from them has not finished.</p>
+}
+@if (Model.Run.Finished < Model.Run.Servers)
+{
+    <p><a class="btn btn-outline-primary" asp-page="/Collections/Details" asp-route-runId="@Model.Run.RunId" asp-route-PageNumber="@Model.PageNumber">Refresh</a></p>
+}
+
+<div class="table-responsive">
+    <table class="table">
+        <thead>
+            <tr>
+                <th scope="col">Server</th>
+                <th scope="col">Result</th>
+                <th scope="col">Windows</th>
+                <th scope="col">Build</th>
+                <th scope="col">Last update</th>
+                <th scope="col">Last start (UTC)</th>
+                <th scope="col">Restart pending</th>
+                <th scope="col">Collected (UTC)</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var item in Model.Items)
+        {
+            <tr>
+                <td><a asp-page="/Jobs/Details" asp-route-jobId="@item.JobId">@item.ServerName</a></td>
+                <td>@DetailsModel.DescribeResult(item)</td>
+                @if (item.CollectedUtc is null)
+                {
+                    <td colspan="6"></td>
+                }
+                else
+                {
+                    <td>@item.OsName (@item.OsEdition)</td>
+                    <td>@item.Build.@item.Revision</td>
+                    <td>@(item.LastUpdateDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "Unknown")</td>
+                    <td>@PortalOverview.FormatUtc(item.LastStartUtc)</td>
+                    <td>@(item.RestartPending == true ? "Yes" : "No")</td>
+                    <td>@PortalOverview.FormatUtc(item.CollectedUtc)</td>
+                }
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+
+<nav aria-label="Server pages">
+    @if (Model.PageNumber > 1)
+    {
+        <a asp-page="/Collections/Details" asp-route-runId="@Model.Run.RunId" asp-route-PageNumber="@(Model.PageNumber - 1)">Previous servers</a>
+    }
+    @if (Model.HasNextPage)
+    {
+        <a asp-page="/Collections/Details" asp-route-runId="@Model.Run.RunId" asp-route-PageNumber="@(Model.PageNumber + 1)">Next servers</a>
+    }
+</nav>

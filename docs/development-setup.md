@@ -46,6 +46,8 @@ The Worker queue and the reviewed inventory package are off by default, so no jo
 
 This registers the reviewed Local Host Inventory package, enables Worker queue processing, and binds portal requests to this Worker. Open the portal's **Jobs** page, choose **Request inventory**, and confirm on the next page. The job details page opens, and the typed report appears under **Reports** within a few seconds. The job reads only this computer, as your own account.
 
+This covers the local package only. Collecting from other servers needs a domain, a managed service account and an endpoint on each server; see [inventory endpoint](../deployment/jea/README.md). The server list and its CSV import do work in the test environment, and a collection request is refused because the remote package is not registered.
+
 The choice is saved for later runs. Turn it off with `-EnableInventory:$false`; completed jobs and reports are kept.
 
 ### Other options
@@ -104,5 +106,35 @@ dotnet test --configuration Release
 dotnet format --verify-no-changes
 dotnet tool run dotnet-ef migrations has-pending-model-changes --project .\src\WindowsScriptRunner.Infrastructure\WindowsScriptRunner.Infrastructure.csproj --startup-project .\src\WindowsScriptRunner.Infrastructure\WindowsScriptRunner.Infrastructure.csproj --configuration Release --no-build
 ```
+
+The tests create disposable databases on the default `localhost` instance and delete them afterwards. To use another instance, for example LocalDB as CI does, set this first:
+
+```powershell
+$env:WINDOWSSCRIPTRUNNER_TEST_SQLSERVER = 'Server=(localdb)\MSSQLLocalDB;Integrated Security=true;Encrypt=false'
+```
+
+### Test the PowerShell scripts
+
+These tests need Pester 5. Windows includes only Pester 3.4, which cannot run them. PowerShell 7 and Windows PowerShell keep separate module folders, so install Pester 5 once in each:
+
+```powershell
+Install-Module Pester -MinimumVersion 5.0 -MaximumVersion 5.99 -Scope CurrentUser -SkipPublisherCheck
+```
+
+Run the setup tests in PowerShell 7:
+
+```powershell
+Import-Module Pester -MinimumVersion 5.0 -MaximumVersion 5.99
+Invoke-Pester .\tests\Setup-TestEnvironment.Tests.ps1
+```
+
+Run the deployment tests in 64-bit Windows PowerShell 5.1, because the IIS tooling requires it:
+
+```powershell
+Import-Module Pester -MinimumVersion 5.0 -MaximumVersion 5.99
+Invoke-Pester .\deployment\tests
+```
+
+Deployment tests that change folder ownership or install the Worker service are skipped unless the session is elevated or runs on a disposable CI machine.
 
 The current setup verification and checks not yet completed are recorded in [test setup validation](test-environment-validation.md). Historical evidence remains in [validation report](validation-report.md) and [local refactor validation](local-refactor-validation.md). Passing unit/build checks does not establish a working local setup or production readiness.

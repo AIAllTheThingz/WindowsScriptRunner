@@ -51,13 +51,17 @@ Worker-controlled transitions are lease-aware. The current lease ID, worker ID, 
 
 | Work | Acquisition | Handler start | Successful resolution | Expiration before start | Expiration after start |
 |---|---|---|---|---|---|
-| DryRun | remains `DryRunQueued` with lease | `DryRunQueued -> DryRunRunning` | `DryRunRunning -> DryRunCompleted`, lease removed | lease removed; remains queued | `DryRunRunning -> TimedOut`, lease removed |
+| DryRun | remains `DryRunQueued` with lease | `DryRunQueued -> DryRunRunning` | `DryRunRunning -> DryRunCompleted`, lease removed; both reviewed packages continue to `Completed` in the same transaction | lease removed; remains queued | `DryRunRunning -> TimedOut`, lease removed |
 | Execute | `ExecutionQueued -> Claimed` with lease | `Claimed -> Executing` and creates attempt | terminal outcome completes attempt/job and removes lease | `Claimed -> ExecutionQueued`, lease removed | active attempt becomes `TimedOut`, lease removed |
 
 Execute may enter `PostValidation` only through the lease-aware handler. Lease renewal changes only lease timestamps. A stale worker cannot renew, release, transition, or report success after expiration recovery or ownership change.
 
 ## Reviewed inventory completion
 
-The local-host inventory DryRun route has a stricter successful resolution than the generic lifecycle table can express. A zero process exit code is only transport success. The bounded output must also parse and canonicalize as the expected typed report.
+Both reviewed inventory packages have a stricter successful resolution than the generic lifecycle table can express. A zero process exit code is only transport success. The bounded output must also parse as the expected typed result.
 
-Application then commits the immutable `JobReport`, `DryRunCompleted` job state, lease removal, and audit event atomically. A report already associated with the job blocks replay. Invalid output, a stale lease, a pinned-version mismatch, or persistence failure cannot produce a completed job without its corresponding typed report.
+For the local package, Application then commits the immutable `JobReport`, `Completed` job state, lease removal, and audit event atomically. If a report already exists for the job, an exact replay succeeds without a change and anything else is a conflict. Invalid output, a stale lease, a pinned-version mismatch, or persistence failure cannot produce a completed job without its corresponding typed report.
+
+For the remote package, Application commits the typed inventory of one server, `Completed` job state, lease removal, and audit event atomically. A server that cannot be collected ends its own job, and usually stores a reason: not reachable, access denied, invalid answer, or endpoint not registered. Other jobs in the run are not affected. A collection job that no Worker takes within 24 hours becomes `Cancelled` when a new request replaces it.
+
+Neither package supports Execute, so their jobs never enter `AwaitingApproval`.

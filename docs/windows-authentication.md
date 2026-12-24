@@ -1,6 +1,6 @@
 # Windows authentication
 
-Phase 8 adds the first protected portal for the local/server-hosted Windows application. It uses ASP.NET Core Negotiate authentication only. Every non-static, non-health endpoint is protected by the fallback authorization policy; static assets and `/health`, `/health/live`, and `/health/ready` are explicitly anonymous.
+The portal uses ASP.NET Core Negotiate authentication only. Every non-static, non-health endpoint is protected by the fallback authorization policy; static assets and `/health`, `/health/live`, and `/health/ready` are explicitly anonymous.
 
 ## Stable identity mapping
 
@@ -33,13 +33,15 @@ WindowsAuthorization__AdministratorGroupSids__0=<administrator-group-sid>
 
 The placeholders are intentionally not real SIDs. Obtain real domain or local group SIDs through an approved Windows administration process and keep environment-specific values out of source control. Startup validates every configured value as a SID, normalizes it, rejects duplicates, and rejects Everyone, Anonymous, and service-account SIDs. At least one administrator group is required outside the `Testing` environment. Group names, user names, and role claims are not configuration substitutes.
 
-`ConnectionStrings__WindowsScriptRunner` is likewise supplied through a protected environment configuration source, user secrets, or an approved external configuration provider; it is never committed.
+Windows removes `BUILTIN\Administrators` from a non-elevated session on the same computer, so a normal browser window is denied when that is the only administrator group. Prefer a dedicated domain or local group.
+
+`ConnectionStrings__WindowsScriptRunner` is likewise supplied through protected environment variables, user secrets, or the JSON file named by `WindowsScriptRunnerConfig`; it is never committed. See the [deployment runbook](phase-9-deployment.md#required-acceptance-record).
 
 ## Sign-in, sign-out, and denial behavior
 
 There is no application password, cookie, or bootstrap account. A browser reaching a protected route receives a Negotiate challenge and Windows authenticates the request. `/AccessDenied` returns a protected 403 page for an authenticated but unauthorized user.
 
-`/Account/SignOut` explains the safe sign-out behavior. Negotiate uses the browser and operating-system Windows session rather than an application session, so the portal has no server-side session to revoke. To use another account, follow the host policy to end or change the browser/Windows session. Phase 8 does not add a password flow, impersonation, account provisioning, or credential storage.
+`/Account/SignOut` explains the safe sign-out behavior. Negotiate uses the browser and operating-system Windows session rather than an application session, so the portal has no server-side session to revoke. To use another account, follow the host policy to end or change the browser/Windows session. The portal has no password flow, impersonation, account provisioning, or credential storage.
 
 ## Test-only synthetic identities
 

@@ -235,7 +235,26 @@ internal sealed class ServerEntity
     public bool IsEnabled { get; set; }
     public DateTimeOffset CreatedUtc { get; set; }
     public DateTimeOffset UpdatedUtc { get; set; }
+    public Guid? LastCollectionJobId { get; set; }
     public byte[] RowVersion { get; set; } = [];
+}
+
+internal sealed class ServerCollectionEntity
+{
+    public Guid JobId { get; set; }
+    public Guid RunId { get; set; }
+    public Guid ServerId { get; set; }
+    public string? Failure { get; set; }
+    public DateTimeOffset? CollectedUtc { get; set; }
+    public string? OsName { get; set; }
+    public string? OsEdition { get; set; }
+    public int? Build { get; set; }
+    public int? Revision { get; set; }
+    public DateOnly? LastUpdateDate { get; set; }
+    public DateTimeOffset? LastStartUtc { get; set; }
+    public bool? RestartPending { get; set; }
+    public JobEntity Job { get; set; } = null!;
+    public ServerEntity Server { get; set; } = null!;
 }
 
 internal sealed class CredentialReferenceEntity

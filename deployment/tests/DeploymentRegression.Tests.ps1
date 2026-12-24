@@ -469,6 +469,27 @@ Describe 'Artifact installation guard' {
         Test-Path -LiteralPath (Join-Path $installRoot $relativeArtifactPath) | Should -BeFalse
     }
 
+    It 'accepts the published <Package> artifact and its pinned hash' -ForEach @(
+        @{ Package = 'LocalHostInventory'; Id = 'windows.local-host-inventory' }
+        @{ Package = 'RemoteServerInventory'; Id = 'windows.remote-server-inventory' }
+    ) {
+        Mock Assert-DeploymentTreeTrusted {}
+        $publishRoot = Join-Path $TestDrive "publish-$Package"
+        New-Item -ItemType Directory -Path (Join-Path $publishRoot 'automation') -Force | Out-Null
+        Copy-Item -Recurse -Destination (Join-Path $publishRoot 'automation') -LiteralPath (
+            Join-Path $repositoryRoot "src\WindowsScriptRunner.Automation\Artifacts\$Id")
+        $parameters = @{
+            PublishRoot = $publishRoot
+            InstallRoot = Join-Path $TestDrive "install-$Package"
+            ExpectedMachineGuid = $machineGuid
+            ServiceAccount = 'NT SERVICE\WindowsScriptRunner.Worker'
+            Package = $Package
+            WhatIf = $true
+        }
+
+        (& $artifactInstallerPath @parameters).ArtifactPath | Should -BeLike "*\$Id\1.0.0\Collect-$Package.ps1"
+    }
+
     It 'rejects a reparse point at the final artifact destination' {
         $publishRoot = Join-Path $TestDrive 'artifact-publish-reparse'
         $installRoot = Join-Path $TestDrive 'artifact-install-reparse'
@@ -551,7 +572,7 @@ Describe 'Reviewed SQL migration' {
             $commands.Count | Should -Be 3
             $commands[0] | Should -Match 'BACKUP DATABASE'
             $commands[1] | Should -Match 'RESTORE VERIFYONLY'
-            $commands[2] | Should -Match '\-i'
+            $commands[2] | Should -MatchExactly '-I .*-i'
         }
         finally {
             $env:WSR_TEST_FAIL_VERIFY = $oldFailureMode

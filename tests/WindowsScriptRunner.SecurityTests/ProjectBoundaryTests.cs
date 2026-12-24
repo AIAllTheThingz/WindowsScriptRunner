@@ -5,6 +5,7 @@ using WindowsScriptRunner.Application.Abstractions;
 using WindowsScriptRunner.Application.Jobs;
 using WindowsScriptRunner.Application.Queue;
 using WindowsScriptRunner.Application.Reports;
+using WindowsScriptRunner.Application.Servers;
 using WindowsScriptRunner.Automation;
 using WindowsScriptRunner.Domain;
 using WindowsScriptRunner.Domain.Credentials;
@@ -606,34 +607,49 @@ public sealed class ProjectBoundaryTests
             ],
             properties.Select(property => property.Name).Order(StringComparer.Ordinal));
         Assert.All(properties, property => Assert.Equal(typeof(bool), property.PropertyType));
+        Assert.Equal(
+            [
+                nameof(RemoteServerInventoryPackageOptions.AllowedDomainSuffixes),
+                nameof(RemoteServerInventoryPackageOptions.Enabled),
+                nameof(RemoteServerInventoryPackageOptions.RegisterOnStartup),
+            ],
+            typeof(RemoteServerInventoryPackageOptions).GetProperties()
+                .Select(property => property.Name)
+                .Order(StringComparer.Ordinal));
     }
 
     [Fact]
-    public void ReviewedProductionArtifactMatchesPinnedHashAndIsTheOnlyProductionScript()
+    public void ReviewedProductionArtifactsMatchTheirPinnedHashesAndAreTheOnlyProductionScripts()
     {
         var root = FindRepositoryRoot();
         var automationRoot = Path.Combine(
             root,
             "src",
             "WindowsScriptRunner.Automation");
-        var script = Assert.Single(
-            Directory.EnumerateFiles(
+        var scripts = Directory.EnumerateFiles(
                 automationRoot,
                 "*.ps1",
-                SearchOption.AllDirectories),
-            path =>
+                SearchOption.AllDirectories)
+            .Where(path =>
                 !path.Contains(
                     $"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}",
                     StringComparison.Ordinal) &&
                 !path.Contains(
                     $"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}",
-                    StringComparison.Ordinal));
-        var actualHash = Convert.ToHexString(
-            SHA256.HashData(File.ReadAllBytes(script)));
+                    StringComparison.Ordinal))
+            .ToDictionary(
+                path => Path.GetFileName(path),
+                path => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))));
 
         Assert.Equal(
-            "B85B29BBFC04DFB9C85F3FCC391E58C1EA0EF8AEEDDCB5B796D8968B3729C368",
-            actualHash);
+            new Dictionary<string, string>
+            {
+                ["Collect-LocalHostInventory.ps1"] =
+                    "B85B29BBFC04DFB9C85F3FCC391E58C1EA0EF8AEEDDCB5B796D8968B3729C368",
+                ["Collect-RemoteServerInventory.ps1"] =
+                    RemoteServerInventoryPackage.Sha256.ToUpperInvariant(),
+            },
+            scripts);
     }
 
     [Fact]
@@ -668,16 +684,16 @@ public sealed class ProjectBoundaryTests
             Environment.NewLine,
             new[]
             {
+                "InventoryJobWorkHandler.cs",
+                "RemoteServerInventoryJobWorkHandler.cs",
                 "LocalHostInventoryJobWorkHandler.cs",
                 "LocalHostInventoryPackageRegistrar.cs",
                 "LocalHostInventoryPackageStartupService.cs",
                 "LocalHostInventoryResultMapper.cs",
             }.Select(file => File.ReadAllText(Path.Combine(automationRoot, file))));
 
-        var handler = File.ReadAllText(
-            Path.Combine(
-                automationRoot,
-                "LocalHostInventoryJobWorkHandler.cs"));
+        var handler = string.Concat(
+            Directory.EnumerateFiles(automationRoot, "*JobWorkHandler.cs").Select(File.ReadAllText));
         Assert.DoesNotContain("ILogger", handler, StringComparison.Ordinal);
         Assert.DoesNotContain("IAuditWriter", handler, StringComparison.Ordinal);
         Assert.DoesNotContain("SerializedValue", source, StringComparison.Ordinal);

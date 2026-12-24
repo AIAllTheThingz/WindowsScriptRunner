@@ -1,19 +1,26 @@
 # Documentation
 
-This directory documents the implementation merged through Phase 8, the merged Phase 9 deployment-tooling foundation, and the remaining production-readiness work. Historical phase evidence remains in `validation-report.md`; current-state documents describe the repository as it exists now.
+These pages describe the repository as it exists now: the portal, the Worker, the two reviewed inventory packages, the deployment tooling, and the remaining production-readiness work. Pages that keep evidence from an earlier date are listed under [validation evidence](#validation-evidence).
 
 ## Start here
 
 - [Roadmap](roadmap.md) — authoritative project status, execution order, and exit gates
-- [Phase 9 deployment runbook](phase-9-deployment.md) — release layout, deployment order, and remaining production boundary
-- [Development setup](development-setup.md) — prerequisites, validation, local database, Web, and Worker startup
+- [Handoff](../HANDOFF.md) — completed work, open work, and the current validation baseline
+- [Development setup](development-setup.md) — prerequisites, one-command test environment, and validation commands
 - [Architecture](architecture.md) — project boundaries and runtime flow
 - [Security](security.md) — trust boundaries, protected data, and residual risks
 - [Windows authentication](windows-authentication.md) — Negotiate, SID mapping, configuration, and safe sign-out
 - [Authorization matrix](authorization-matrix.md) — policy, resource, and route decisions
 - [Approval workflow](approval-workflow.md) — authenticated review, decision, PRG, and separation of duties
 - [Approval fingerprints](approval-fingerprints.md) — canonical trusted review evidence and decision-time verification
-- [Validation report](validation-report.md) — chronological command and test evidence
+
+## Deployment and operation
+
+- [Server prerequisites](../PSScripts/Install-ServerPrerequisites.ps1) — prepares a server for its role
+- [Phase 9 deployment runbook](phase-9-deployment.md) — release layout, deployment order, and remaining production boundary
+- [Deployment tooling](../deployment/README.md) — overview, status, and tests
+- [IIS](../deployment/iis/README.md), [Windows Service](../deployment/windows-service/README.md), [SQL Server](../deployment/sql/README.md), and [PowerShell artifacts](../deployment/powershell/README.md)
+- [Inventory endpoint](../deployment/jea/README.md) — prepare servers, turn on collection, import servers, and read results
 
 ## Domain and application
 
@@ -46,6 +53,19 @@ This directory documents the implementation merged through Phase 8, the merged P
 9. [Windows SID identity and trusted approval evidence](decisions/0009-windows-sid-identity-and-trusted-approval-evidence.md)
 10. [Server inventory and patch-level reports from remote servers](decisions/0010-remote-server-inventory-and-patch-reports.md)
 
+## Projects
+
+[Domain](../src/WindowsScriptRunner.Domain/README.md), [Application](../src/WindowsScriptRunner.Application/README.md), [Contracts](../src/WindowsScriptRunner.Contracts/README.md), [Infrastructure](../src/WindowsScriptRunner.Infrastructure/README.md), [Reporting](../src/WindowsScriptRunner.Reporting/README.md), [PowerShell](../src/WindowsScriptRunner.PowerShell/README.md), [Automation](../src/WindowsScriptRunner.Automation/README.md), [Worker](../src/WindowsScriptRunner.Worker/README.md), and [Web](../src/WindowsScriptRunner.Web/README.md)
+
+## Validation evidence
+
+These pages record what was checked on a given date. Older entries are kept as they were written.
+
+- [Validation report](validation-report.md) — newest entry first, then the history by phase
+- [Test setup validation](test-environment-validation.md) — live checks of the one-command test environment
+- [Local refactor validation](local-refactor-validation.md)
+- [Governance adoption record](public-ai-governance/ADOPTION_RECORD.md)
+
 ## Deployment status
 
-The `deployment` directory contains operator-run IIS, Windows Service, reviewed SQL migration, and hash-pinned PowerShell artifact installation tooling. Those scripts are building blocks; representative-host deployment, environment-specific configuration, operational validation, backup/restore and rollback rehearsal, and production approval remain outstanding.
+The `deployment` directory contains operator-run tooling for IIS, the Windows Service, reviewed SQL migrations, hash-pinned PowerShell artifacts, and the inventory endpoint on collected servers. The scripts are building blocks. Representative-host deployment, environment-specific configuration, operational validation, backup/restore and rollback rehearsal, and production approval remain outstanding.

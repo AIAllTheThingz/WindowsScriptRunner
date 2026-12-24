@@ -28,6 +28,7 @@ public sealed class MigrationTests
         "ScriptVersionPhases",
         "ScriptVersionReportFormats",
         "ScriptVersions",
+        "ServerCollections",
         "Servers",
         "WorkerCapabilities",
         "WorkerNodes",
@@ -155,7 +156,7 @@ public sealed class MigrationTests
               AND [name] = N'CK_Jobs_AcceptedDryRunEvidence'
             """).SingleAsync();
 
-        Assert.Equal(5, appliedBefore.Count());
+        Assert.Equal(6, appliedBefore.Count());
         Assert.Equal(appliedBefore, appliedAfter);
         Assert.Equal(ExpectedTables, tables);
         Assert.Equal("wsr", historySchema);
@@ -208,7 +209,7 @@ public sealed class MigrationTests
         await database.ApplySqlScriptAsync(script);
 
         await using var restoredContext = database.CreateContext();
-        Assert.Equal(5, (await restoredContext.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(6, (await restoredContext.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Equal(
             ExpectedTables,
             await restoredContext.Database.SqlQueryRaw<string>(
@@ -470,7 +471,7 @@ public sealed class MigrationTests
                     auditEventId).SingleAsync());
 
             await migrator.MigrateAsync();
-            Assert.Equal(5, (await context.Database.GetAppliedMigrationsAsync()).Count());
+            Assert.Equal(6, (await context.Database.GetAppliedMigrationsAsync()).Count());
         }
     }
 }

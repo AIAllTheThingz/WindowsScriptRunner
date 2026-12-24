@@ -168,6 +168,10 @@ public sealed class ServerListTests
             CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<ManagedServer>>(Items.Where(server => names.Contains(server.Name)).ToArray());
 
+        public Task<IReadOnlyList<EnabledServer>> ListEnabledAsync(
+            string? environment,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task AddAsync(ManagedServer server, CancellationToken cancellationToken)
         {
             Items.Add(server);

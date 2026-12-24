@@ -129,6 +129,19 @@ public sealed class LocalHostInventoryReportParser
     public ValidatedLocalHostInventoryReport Parse(
         LocalHostInventoryProcessResult result)
     {
+        var utf8 = ReadDocument(result);
+        try
+        {
+            return ParseDocument(utf8, result);
+        }
+        catch (JsonException exception)
+        {
+            throw Invalid("Inventory output is not valid strict JSON.", exception);
+        }
+    }
+
+    internal static byte[] ReadDocument(LocalHostInventoryProcessResult result)
+    {
         ArgumentNullException.ThrowIfNull(result);
         ValidateProcessResult(result);
 
@@ -149,14 +162,7 @@ public sealed class LocalHostInventoryReportParser
             throw Invalid("Inventory output is empty or exceeds the allowed size.");
         }
 
-        try
-        {
-            return ParseDocument(utf8, result);
-        }
-        catch (JsonException exception)
-        {
-            throw Invalid("Inventory output is not valid strict JSON.", exception);
-        }
+        return utf8;
     }
 
     private static ValidatedLocalHostInventoryReport ParseDocument(
@@ -314,7 +320,7 @@ public sealed class LocalHostInventoryReportParser
         RequireExactProperties(properties, "version");
     }
 
-    private static bool ReadPropertyNameOrEnd(
+    internal static bool ReadPropertyNameOrEnd(
         ref Utf8JsonReader reader,
         HashSet<string> properties,
         out string propertyName)
@@ -345,7 +351,7 @@ public sealed class LocalHostInventoryReportParser
         return true;
     }
 
-    private static string ReadRequiredString(
+    internal static string ReadRequiredString(
         ref Utf8JsonReader reader,
         string fieldName)
     {
@@ -358,7 +364,7 @@ public sealed class LocalHostInventoryReportParser
             throw Invalid($"Inventory field '{fieldName}' cannot be null.");
     }
 
-    private static void RequireRead(
+    internal static void RequireRead(
         ref Utf8JsonReader reader,
         JsonTokenType tokenType)
     {
@@ -368,7 +374,7 @@ public sealed class LocalHostInventoryReportParser
         }
     }
 
-    private static void RequireExactProperties(
+    internal static void RequireExactProperties(
         HashSet<string> actual,
         params string[] expected)
     {
@@ -417,7 +423,7 @@ public sealed class LocalHostInventoryReportParser
         return result;
     }
 
-    private static string ValidateText(
+    internal static string ValidateText(
         string? value,
         string fieldName,
         int maximumLength)
@@ -478,7 +484,7 @@ public sealed class LocalHostInventoryReportParser
         return parsed.ToUniversalTime();
     }
 
-    private static LocalHostInventoryReportValidationException Invalid(
+    internal static LocalHostInventoryReportValidationException Invalid(
         string message,
         Exception? innerException = null) =>
         innerException is null

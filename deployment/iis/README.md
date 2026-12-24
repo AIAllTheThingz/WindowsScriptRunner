@@ -27,6 +27,6 @@ The production rollout still requires:
 - health-probe, Negotiate, SPN/Kerberos, and browser-zone validation; and
 - installation, upgrade, rollback, and verification evidence.
 
-The Web project provides authorized typed report views and approval/rejection actions, plus `/health`, `/health/live`, and `/health/ready` endpoints. Production rollout must validate both the route behavior and the authorization outcomes for the configured Windows groups.
+The Web project provides the dashboard, job, Worker, server list, and collection pages, authorized typed report views, and approval/rejection actions, plus `/health`, `/health/live`, and `/health/ready` endpoints. Production rollout must validate both the route behavior and the authorization outcomes for the configured Windows groups.
 
 Do not treat `dotnet publish` output or a script dry run as a production IIS installation. The HTTPS script requires an existing valid certificate with a private key and the verification script can probe readiness, but this repository change does not claim representative-host validation.

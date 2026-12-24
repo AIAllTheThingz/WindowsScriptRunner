@@ -40,4 +40,4 @@ jobs:
         shell: powershell
         run: |
           Import-Module Pester -MinimumVersion 5.0
-          Invoke-Pester -Path deployment/tests -CI
+          Invoke-Pester -Path deployment/tests, tests/Install-ActiveDirectoryForest.Tests.ps1 -CI

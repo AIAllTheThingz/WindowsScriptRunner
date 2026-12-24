@@ -1,6 +1,8 @@
 # Database schema
 
-The current schema includes the initial aggregate model, durable worker leases, and the Phase 7 typed local-host inventory report. Phase 8 adds no persistent identity, authorization, approval-evidence, or portal table: authenticated SID mapping and approval fingerprints are calculated from the Windows token and existing trusted persisted state.
+The current schema includes the initial aggregate model, durable worker leases, the typed Local Host Inventory report, accepted DryRun evidence, the server list, and server collection results. It is created by six migrations; see [database migrations](database-migrations.md).
+
+No table stores a Web identity, session, role, or approval fingerprint. Authenticated SID mapping and approval fingerprints are calculated from the Windows token and trusted persisted state, including the DryRun evidence columns of `wsr.Jobs`.
 
 The initial migration creates the `wsr` schema and uses `wsr.__EFMigrationsHistory` for migration history.
 
@@ -11,13 +13,14 @@ The initial migration creates the `wsr` schema and uses `wsr.__EFMigrationsHisto
 - `WorkerNodes` with owned `WorkerCapabilities`
 - `CredentialReferences`
 - `Servers`, the managed server list, unique by lower-case full DNS name
+- `ServerCollections`, one row for each server in a collection run, keyed by its job; check constraints allow a complete result, a failure reason, or neither
 - append-only `AuditEvents` with `AuditEventProperties`
 
 Foreign keys preserve aggregate ownership and use explicit delete behavior. Script-to-version, version-to-child, job-to-child, worker-to-capability, and audit-to-property relationships cascade only within their aggregate. Jobs use a composite `(ScriptDefinitionId, ScriptVersionId)` foreign key to ensure the pinned version belongs to the pinned script. Job-to-script, job-to-version, and execution-to-worker relationships use `NO ACTION`, so historical jobs cannot disappear through cross-aggregate deletion.
 
 Unique indexes enforce semantic version uniqueness per script, child-name uniqueness, normalized worker-name uniqueness, credential provider/reference uniqueness, and audit event identity. A filtered unique index permits at most one active execution for each job.
 
-Operational indexes cover job status/update time, job creation time, requester/creation time, pinned script IDs, approval decision time, worker enabled/heartbeat state, and audit queries by time, entity, actor, and event type. Indexes are limited to implemented repository and audit access patterns; speculative dashboard indexes are not added.
+Operational indexes cover job status/update time, job creation time, requester/creation time, pinned script IDs, approval decision time, worker enabled/heartbeat state, and audit queries by time, entity, actor, and event type. Indexes are limited to implemented repository and audit access patterns; speculative indexes are not added.
 
 Mutable aggregate roots use SQL Server `rowversion` columns. Check constraints enforce defined enum ranges, bounded temporal ordering, policy consistency, execution completion consistency, and other invariants that can be represented declaratively. Triggers enforce cross-table publication rules: a published Execute-capable script version must also support DryRun, and parameter allowed values are restricted to Enum definitions.
 
@@ -40,3 +43,13 @@ The Job foreign key cascades so aggregate deletion cannot orphan a lease. The Wo
 Database checks independently require non-empty identifiers, positive fencing tokens, the exact `windows.local-host-inventory` `1.0.0` / `LocalHostInventory` / schema `1.0` / `Json` tuple, bounded timestamps, lowercase 64-character digests, bounded computer-name grammar, supported architectures, and bounded numeric-dot version representations.
 
 The primary key is deterministic. Unique indexes on `(JobId, PackageId, SchemaVersion)`, `LeaseId`, and `PowerShellExecutionId` independently constrain duplicate attempts. Application permits an exact replay only after full provenance and content comparison; SQL uniqueness alone never authorizes a replay.
+
+## Phase 8 evidence columns
+
+`wsr.Jobs` holds the accepted DryRun evidence that approval fingerprints use: its source, the lease, Worker, and fencing provenance, and the execution window. The check constraint `CK_Jobs_AcceptedDryRunEvidence` rejects incomplete, inconsistent, or non-DryRun evidence.
+
+## Server tables
+
+`wsr.Servers` stores the full DNS name (at most 253 characters, unique through `UX_Servers_Name`), environment, owner, enabled flag, created and updated times, and a `rowversion`. `LastCollectionJobId` is empty or points to the server's newest collection job. Because a request changes this column, two requests at the same moment cannot both collect from one server.
+
+`wsr.ServerCollections` has one row for each collection job, keyed by `JobId`, with `RunId`, `ServerId`, and either nothing yet, a failure reason, or the complete typed inventory: collection time, Windows name and edition, build, revision, last update date, last start, and pending restart. `CK_ServerCollections_RunId`, `CK_ServerCollections_Failure`, and `CK_ServerCollections_Inventory` enforce this. Indexes cover `RunId` and `ServerId`. The foreign keys use `NO ACTION`. The rejected answer of a server is never stored.

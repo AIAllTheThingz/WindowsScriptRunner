@@ -164,8 +164,18 @@ public sealed class SqlJobRepository(
         ArgumentNullException.ThrowIfNull(job);
         cancellationToken.ThrowIfCancellationRequested();
         var stopwatch = Stopwatch.StartNew();
-        RejectDuplicateTracking(job.Id.Value);
-        dbContext.Jobs.Add(PersistenceMapper.ToEntity(job));
+        try
+        {
+            // EF checks the key itself; scanning every tracked entity per job makes large collection runs quadratic.
+            dbContext.Jobs.Add(PersistenceMapper.ToEntity(job));
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw new ApplicationConflictException(
+                "A job with the same identifier is already tracked in this persistence scope.",
+                exception);
+        }
+
         logger.LogDebug(
             "Repository operation {Operation} for {EntityType} {EntityId} completed in {DurationMs} ms with {Outcome}",
             nameof(AddAsync),
@@ -282,15 +292,6 @@ public sealed class SqlJobRepository(
             .Entries<JobEntity>()
             .Select(entry => entry.Entity)
             .SingleOrDefault(entity => entity.Id == id);
-
-    private void RejectDuplicateTracking(Guid id)
-    {
-        if (FindTracked(id) is not null)
-        {
-            throw new ApplicationConflictException(
-                "A job with the same identifier is already tracked in this persistence scope.");
-        }
-    }
 
     private sealed record LeaseRetrySnapshot(
         byte[] JobRowVersion,
