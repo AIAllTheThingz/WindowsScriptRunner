@@ -1,7 +1,7 @@
 # Windows Script Runner roadmap
 
 This is the single source of truth for project status and execution order. Its direction was reset on
-2026-12-21. It was last reconciled on 2026-12-24 against `main` at `4add1f6` (PR #29) and the nightly schedule change.
+2026-12-21. It was last reconciled on 2026-12-24 against `main` at `70b19f9` (PR #31).
 
 ## Direction
 
@@ -14,7 +14,7 @@ reports. Development proceeds in this order, one pull request per change:
 | 1 | Accepted one-command test environment with an opt-in end-to-end inventory job; Pester in CI | Complete ([PR #19](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/19), [PR #21](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/21)) |
 | 2 | Installers that lock down their directories and are covered by tests | Complete ([PR #22](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/22)) |
 | 3 | Portal job list, Workers page, and dashboard | Complete ([PR #23](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/23)) |
-| 4 | Server inventory and patch-level report against remote servers | In progress; design accepted in [ADR 0010](decisions/0010-remote-server-inventory-and-patch-reports.md) |
+| 4 | Server inventory and patch-level report against remote servers | Complete, off by default; the pilot of about 10 servers in [ADR 0010](decisions/0010-remote-server-inventory-and-patch-reports.md) comes next |
 
 Step 4 is delivered in four pull requests:
 
@@ -23,7 +23,7 @@ Step 4 is delivered in four pull requests:
 | 1 | Server list with CSV import and audit | Complete ([PR #25](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/25)) |
 | 2 | Read-only collection through a restricted endpoint on each server | Complete ([PR #28](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/28)); passed in a test domain, off by default until the pilot |
 | 3 | Patch report: baselines, report page, and CSV download | Complete ([PR #29](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/29)) |
-| 4 | Nightly schedule and data retention | In review; both off by default |
+| 4 | Nightly schedule and data retention | Complete ([PR #30](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/30)); both off by default, not yet run with real servers |
 
 [`Install-ServerPrerequisites.ps1`](../PSScripts/Install-ServerPrerequisites.ps1) ([PR #26](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/26),
 [PR #27](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/27)) prepares servers for the test domain and later deployments.
@@ -69,8 +69,11 @@ IIS/Hosting Bundle preflight, certificate and SNI verification, backup verificat
 authenticated fixed Local Host Inventory request path. [PR #18](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/18) added Windows CI and made the
 Worker survive SQL Server outages. [PR #20](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/20) made the Administration page enforce its policy.
 
-The current validation record is 903 .NET tests and 124 Pester tests passed, with 0 failed and 0 skipped,
-in Windows CI for `main` at `4add1f6`; see the [validation report](validation-report.md).
+[PR #31](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/31) made the Worker installer register the event source, so an installed Worker can
+write to the Windows Application log.
+
+The current validation record is 933 .NET tests and 127 Pester tests passed, with 0 failed and 0 skipped,
+in Windows CI for `main` at `70b19f9`; see the [validation report](validation-report.md).
 
 The Phase 9 foundation is implemented, but it is not production-readiness evidence.
 No representative Windows Server/IIS deployment, production SQL rollout, or production use is

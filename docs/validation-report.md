@@ -4,6 +4,26 @@ The newest entries come first, followed by the history by phase. Each entry desc
 date and is not updated later. Undated entries are from 2026-07-28. Unless otherwise noted, commands ran from
 the repository root.
 
+## Worker event log in a test domain
+
+Validation date: 2026-12-24, America/Chicago. Source: the deployment scripts of `main` at `70b19f9`, used on the Worker host
+of the [test domain](#server-collection-in-a-test-domain). It runs Windows Server 2022, and the service runs under a gMSA.
+The Worker build that was already installed there stayed in place.
+
+| Check | Result |
+| --- | --- |
+| State before the upgrade | Service running, event source not registered |
+| Installer with `-Upgrade -Start -WhatIf` | `WhatIf`; source still not registered, same process still running |
+| Installer with `-Upgrade -Start` | `Applied` and verified; source registered in the Application log, same account and configuration |
+| `Information` level set, service restarted | The Worker's registration, queue start and stop messages in the Application log |
+| Original configuration restored, service restarted | File identical to the original; no informational Worker messages after the start |
+
+[CI run 51629132651](https://github.com/AIAllTheThingz/WindowsScriptRunner/actions/runs/51629132651) for `main` at `70b19f9` passed on Windows Server 2025:
+933 .NET, 29 setup and 98 deployment tests, 0 failed, 0 skipped. It includes the checks that the next entry could not run: the
+registration, a warning from an installed service in the Application log, and a source that belongs to another log.
+
+Not run: a warning or an error from the service in the test domain, and the nightly schedule there.
+
 ## Worker event log
 
 Validation date: 2026-12-24, America/Chicago. Source: `main` at `dc2ca05` plus the uncommitted event source change, on
