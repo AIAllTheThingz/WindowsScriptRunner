@@ -41,7 +41,8 @@ Import-Module WebAdministration -ErrorAction Stop
 Assert-IisDeploymentEnvironment
 
 $bindingInformation = '*:{0}:{1}' -f $Port, $HostName
-$sslBindingPath = "IIS:\SslBindings\0.0.0.0!$Port!$HostName"
+# IIS names a binding that requires SNI without an address.
+$sslBindingPath = "IIS:\SslBindings\!$Port!$HostName"
 $appPoolPath = "IIS:\AppPools\$AppPoolName"
 
 $sharedHttpsBinding = $null
@@ -158,8 +159,10 @@ if ($PSCmdlet.ShouldProcess($SiteName, "Configure IIS HTTPS site on port $Port")
     }
     New-Item -Path $sslBindingPath -Thumbprint $CertificateThumbprint -SSLFlags 1 | Out-Null
 
+    # IIS locks this section for sites by default, so set it for this site in the server's own configuration.
     Set-WebConfigurationProperty `
-        -PSPath "IIS:\Sites\$SiteName" `
+        -PSPath 'MACHINE/WEBROOT/APPHOST' `
+        -Location $SiteName `
         -Filter '/system.webServer/security/authentication/windowsAuthentication' `
         -Name enabled `
         -Value $true

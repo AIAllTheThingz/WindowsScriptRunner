@@ -73,7 +73,8 @@ if ([int]$matchingBindings[0].sslFlags -ne 1) {
     throw "IIS site '$SiteName' HTTPS binding does not require SNI."
 }
 
-$sslBindingPath = "IIS:\SslBindings\0.0.0.0!$Port!$HostName"
+# IIS names a binding that requires SNI without an address.
+$sslBindingPath = "IIS:\SslBindings\!$Port!$HostName"
 $sslBinding = Get-Item -LiteralPath $sslBindingPath -ErrorAction SilentlyContinue
 if ($null -eq $sslBinding) {
     throw "IIS has no certificate binding for '$HostName' on port $Port."

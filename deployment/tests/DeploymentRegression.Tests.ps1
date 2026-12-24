@@ -352,7 +352,7 @@ Describe 'IIS deployment guards' {
             param([string[]]$LiteralPath)
 
             $path = $LiteralPath[0]
-            if ($path -like 'IIS:\SslBindings\*') {
+            if ($path -eq 'IIS:\SslBindings\!443!windows-script-runner.local') {
                 return [pscustomobject]@{ Thumbprint = '0123456789012345678901234567890123456789' }
             }
             if ([IO.Directory]::Exists($path)) {
@@ -407,7 +407,7 @@ Describe 'IIS deployment guards' {
             param([string[]]$LiteralPath)
 
             $path = $LiteralPath[0]
-            if ($path -like 'IIS:\SslBindings\*') {
+            if ($path -eq 'IIS:\SslBindings\!443!windows-script-runner.local') {
                 return [pscustomobject]@{ Thumbprint = '9999999999999999999999999999999999999999' }
             }
             if ([IO.Directory]::Exists($path)) {

@@ -15,7 +15,22 @@ and installed ASP.NET Core 10 runtime. Installation enables IIS Windows Authenti
 must explicitly verify the application's intended anonymous health responses and protected route
 responses after deployment.
 
-The installer locks down the publish folder so that only administrators can change it. This has not been exercised against a real IIS site.
+The installer locks down the publish folder so that only administrators can change it. On 2026-12-24 the installer and the verifier ran against a real IIS for the first time, on Windows Server 2022 in a test domain. That run found and fixed two defects; see the [validation report](../../docs/validation-report.md#rehearsal-of-the-current-version-in-a-test-domain).
+
+## Settings and database access
+
+The portal reads its protected JSON file from the path in `WindowsScriptRunnerConfig`. Set that variable for the application pool only, after the installer has created the pool, and restart the pool:
+
+```powershell
+& "$env:windir\System32\inetsrv\appcmd.exe" set config -section:system.applicationHost/applicationPools "/+[name='WindowsScriptRunner'].environmentVariables.[name='WindowsScriptRunnerConfig',value='<absolute path>.json']" /commit:apphost
+Restart-WebAppPool WindowsScriptRunner
+```
+
+Only administrators and `IIS AppPool\WindowsScriptRunner` may read the file. The pool signs in to a SQL Server on another host as the web server's computer account, `DOMAIN\SERVER$`, so give that account read and write rights on the database.
+
+When the pool restarts, also after 20 minutes without use, a form that was still open cannot be saved and gives HTTP 400. Open the page again. The keys that protect forms are kept in memory only.
+
+## Still required
 
 The production rollout still requires:
 

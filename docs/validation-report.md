@@ -4,6 +4,42 @@ The newest entries come first, followed by the history by phase. Each entry desc
 date and is not updated later. Undated entries are from 2026-07-28. Unless otherwise noted, commands ran from
 the repository root.
 
+## Rehearsal of the current version in a test domain
+
+Validation date: 2026-12-24, America/Chicago. Source: `main` at `786bd0d` plus the two IIS script fixes below, in the
+[test domain](#server-collection-in-a-test-domain). All servers run Windows Server 2022. One runs SQL Server 2022, one the Worker,
+and one the portal under IIS.
+
+| Check | Result |
+| --- | --- |
+| Seventh migration with `Invoke-ReviewedMigration.ps1` | `Applied`, backup verified, no rows lost |
+| Worker upgraded to a new folder under its gMSA | `Applied` and verified; no warnings after the start |
+| Portal installed in IIS with HTTPS, then installed again | Both runs `Applied` and verified after the fixes |
+| `/health/live` and `/health/ready` without sign-in | HTTP 200; the start page answers 401 |
+| Administrator signs in from another domain server | Kerberos, page shown |
+| Collection of 8 listed servers, requested in the portal | 6 collected; the domain controller and the invented name failed as planned |
+| Patch report with a baseline between the servers' patch levels | 2 Current, 4 Behind, 2 No recent data, as expected; the CSV download has the same 8 servers |
+| Operator, report reader, and a user without a role: 12 pages each, and direct saves without permission | As in the [authorization matrix](authorization-matrix.md); the operator sees only the run they requested, the user without a role sees none |
+| Nightly run set about a minute ahead | Started within a minute of its time, with the same 6 servers |
+| Signed endpoint module, signer not trusted yet | Refused on all six servers |
+| Signed endpoint module, signer trusted | The first attempt reported "not digitally signed" on four servers, cause not fully investigated. After a second run all six have a validly signed module and report `Unchanged`; the next collection got the same 6 servers |
+
+Two problems were found and fixed. Both stopped the portal installer on every default IIS, and the tests with replaced IIS commands
+could not show them:
+
+- IIS locks the Windows Authentication section for sites. The installer now sets it for the site in the server's own configuration.
+- The scripts looked for the certificate binding under a name that IIS does not use for bindings with a host name. A second
+  installation and every verification failed.
+
+Also seen: a form that was open while the application pool restarted cannot be saved (HTTP 400), because the keys that protect
+forms are kept in memory. Opening the page again works.
+
+Deployment tests after the fixes, with Pester 5.8.0 in Windows PowerShell 5.1: 84 passed, 0 failed, 14 skipped. The skipped tests need
+elevation or a disposable CI machine.
+
+Not run: a nightly run over a real night, data retention, the approver role, a certificate from a certificate authority, a browser,
+a restore of the backup, more than one Worker, and Windows Server versions other than 2022.
+
 ## Worker event log in a test domain
 
 Validation date: 2026-12-24, America/Chicago. Source: the deployment scripts of `main` at `70b19f9`, used on the Worker host
