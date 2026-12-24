@@ -104,7 +104,7 @@ Remote targets, the server inventory and the patch-level report are scheduled as
 - [ ] Settle the open points in ADR 0010, then run a pilot of about 10 servers.
 - [x] Merge the patch report, [PR #29](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/29).
 - [x] Merge the nightly schedule and data retention, [PR #30](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/30).
-- [ ] Turn them on after the pilot: 08:00 UTC and 90 days are approved.
+- [ ] Turn them on after the pilot: 02:00 Central Time and 90 days are approved.
 
 Other reviewed local ReadOnly packages, discovery beyond the compiled allowlist, further typed report families and side-effecting automation are unscheduled. Each needs separate design, threat analysis, authorization, failure recovery, tests and approval. Arbitrary script upload and command execution are outside the product plan.
 

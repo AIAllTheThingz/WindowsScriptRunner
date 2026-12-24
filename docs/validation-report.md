@@ -4,6 +4,19 @@ The newest entries come first, followed by the history by phase. Each entry desc
 date and is not updated later. Undated entries are from 2026-07-28. Unless otherwise noted, commands ran from
 the repository root.
 
+## Central Time in the schedule and the portal
+
+Validation date: 2026-12-24, America/Chicago. Source: `main` at `c665cd9` plus the change to local time. The nightly start time,
+the portal and the CSV download use the `TimeZone` setting; the database keeps UTC.
+
+- Release build without warnings, clean format check, no pending model changes. All 962 .NET tests passed, 0 skipped.
+- The schedule tests cover winter, summer, a start before midnight, and both nights on which the clock changes in 2027.
+- Nine portal pages and the CSV download show Central Time and no UTC time in the tests with an in-memory portal.
+- A Worker with an unknown time zone, or with the replaced `NightlyRunUtc` setting, does not start.
+
+Not run: the Pester tests, because no script changed; the portal in a browser; an installed Worker or portal with this version; and
+a real night on which the clock changes.
+
 ## Portal in a browser in a test domain
 
 Validation date: 2026-12-24, America/Chicago. Source: the portal from the

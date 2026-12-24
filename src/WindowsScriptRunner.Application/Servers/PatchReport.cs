@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using WindowsScriptRunner.Application.Abstractions;
+using WindowsScriptRunner.Application.Time;
 using WindowsScriptRunner.Contracts.Servers;
 using WindowsScriptRunner.Domain;
 using WindowsScriptRunner.Domain.Servers;
@@ -20,9 +21,12 @@ public sealed class GetPatchReportHandler(
     IPatchBaselineRepository baselineRepository,
     IWorkerCoordinationClock coordinationClock)
 {
-    public async Task<IReadOnlyList<PatchReportItem>> HandleAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<PatchReportItem>> HandleAsync(
+        TimeZoneInfo timeZone,
+        CancellationToken cancellationToken)
     {
-        var now = await coordinationClock.GetUtcNowAsync(cancellationToken);
+        // Local, so that the days behind change at local midnight.
+        var now = TimeZoneInfo.ConvertTime(await coordinationClock.GetUtcNowAsync(cancellationToken), timeZone);
         var baselines = (await baselineRepository.ListAsync(cancellationToken))
             .ToDictionary(baseline => baseline.Build);
         var servers = await overviewReader.ListPatchStatesAsync(cancellationToken);
@@ -64,7 +68,8 @@ public static class PatchReport
                 server,
                 PatchResult.Behind,
                 baseline,
-                DateOnly.FromDateTime(now.UtcDateTime).DayNumber - baseline.ReleaseDate.DayNumber);
+                // A baseline may be released on today's UTC date, which can still be tomorrow here.
+                Math.Max(0, DateOnly.FromDateTime(now.DateTime).DayNumber - baseline.ReleaseDate.DayNumber));
     }
 
     public static string Describe(PatchResult result) => result switch
@@ -74,7 +79,7 @@ public static class PatchReport
         _ => result.ToString(),
     };
 
-    public static string ToCsv(IEnumerable<PatchReportItem> items)
+    public static string ToCsv(IEnumerable<PatchReportItem> items, TimeZoneInfo timeZone)
     {
         ArgumentNullException.ThrowIfNull(items);
         // Build and revision stay apart, because a spreadsheet reads 20348.5700 as the number 20348.57.
@@ -92,7 +97,7 @@ public static class PatchReport
                 item.Server.Revision,
                 item.Baseline?.Revision,
                 item.Baseline?.ReleaseDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                item.Server.CollectedUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
+                item.Server.CollectedUtc is { } collected ? timeZone.Format(collected) : null,
             })
             .Prepend(
             [
@@ -107,7 +112,7 @@ public static class PatchReport
                 "Revision",
                 "Baseline revision",
                 "Baseline released",
-                "Collected (UTC)",
+                $"Collected ({timeZone.Describe()})",
             ])
             .Select(cells => string.Join(',', cells.Select(ToCell)) + "\r\n"));
     }

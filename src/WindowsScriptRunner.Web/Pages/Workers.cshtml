@@ -18,8 +18,8 @@ else
                 <tr>
                     <th scope="col">Name</th>
                     <th scope="col">Status</th>
-                    <th scope="col">Last heartbeat (UTC)</th>
-                    <th scope="col">Registered (UTC)</th>
+                    <th scope="col">Last heartbeat (@LocalZone.Describe())</th>
+                    <th scope="col">Registered (@LocalZone.Describe())</th>
                     <th scope="col">Capabilities</th>
                     <th scope="col">Worker ID</th>
                 </tr>
@@ -30,8 +30,8 @@ else
                 <tr>
                     <td>@worker.Name</td>
                     <td>@status</td>
-                    <td>@PortalOverview.FormatUtc(worker.LastHeartbeatUtc)</td>
-                    <td>@PortalOverview.FormatUtc(worker.RegisteredUtc)</td>
+                    <td>@LocalZone.FormatOrNever(worker.LastHeartbeatUtc)</td>
+                    <td>@LocalZone.FormatOrNever(worker.RegisteredUtc)</td>
                     <td>
                         @foreach (var capability in worker.Capabilities.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
                         {

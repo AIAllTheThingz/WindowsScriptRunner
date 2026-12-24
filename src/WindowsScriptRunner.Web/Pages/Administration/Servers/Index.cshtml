@@ -31,7 +31,7 @@ else
                     <th scope="col">Environment</th>
                     <th scope="col">Owner</th>
                     <th scope="col">Status</th>
-                    <th scope="col">Last changed (UTC)</th>
+                    <th scope="col">Last changed (@LocalZone.Describe())</th>
                 </tr>
             </thead>
             <tbody>
@@ -42,7 +42,7 @@ else
                     <td>@server.Environment</td>
                     <td>@server.Owner</td>
                     <td>@(server.IsEnabled ? "Enabled" : "Disabled")</td>
-                    <td>@PortalOverview.FormatUtc(server.UpdatedUtc)</td>
+                    <td>@LocalZone.FormatOrNever(server.UpdatedUtc)</td>
                 </tr>
             }
             </tbody>

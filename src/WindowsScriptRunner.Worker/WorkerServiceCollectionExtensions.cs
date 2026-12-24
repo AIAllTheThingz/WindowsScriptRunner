@@ -28,6 +28,8 @@ public static class WorkerServiceCollectionExtensions
         services.AddHostedService<JobQueueWorker>();
         services.AddHostedService<ExpiredLeaseRecoveryService>();
         services.AddSingleton<ICurrentUser, ServerCollectionScheduleUser>();
+        // ServerCollectionScheduleService needs it when the host starts, so an unknown zone stops the Worker there.
+        services.AddSingleton(_ => TimeZoneInfo.FindSystemTimeZoneById(configuration["TimeZone"] ?? string.Empty));
         services.AddTransient<RequestServerCollectionHandler>();
         services.AddTransient<RequestNightlyServerCollectionHandler>();
         services.AddTransient<DeleteOldServerCollectionsHandler>();

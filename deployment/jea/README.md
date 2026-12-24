@@ -115,14 +115,19 @@ package enabled, use the same values on each, and restart the Worker service:
 
 | Setting | Value |
 | --- | --- |
-| `Automation:RemoteServerInventory:NightlyRunUtc` | Start time in UTC, for example `08:00`. Empty turns the nightly run off |
+| `Automation:RemoteServerInventory:NightlyRunTime` | Local start time, for example `02:00`. Empty turns the nightly run off |
+| `TimeZone` | The time zone of that start time, as a Windows time zone ID. The default is `Central Standard Time`, which includes daylight time |
 | `Automation:RemoteServerInventory:RetentionDays` | How many days to keep finished collections, for example `90`. `0` keeps them all |
 
-The nightly run covers all enabled servers and starts once a night, however many Workers there are. The time does
-not follow daylight saving. If no Worker is running at that time, the run can start up to 4 hours late; after
-that, the night is skipped. A UTC date has at most one nightly run, so a later start time that you set after that
-date's run has started applies from the next date. Nightly runs appear in **Collections** with the requester
+The nightly run covers all enabled servers and starts once a night, however many Workers there are. It keeps its
+local time all year. In the night when the clock goes forward, a start time that does not exist moves one hour later; in
+the night when it goes back, a time that comes twice means the second one. If no Worker is running at that time, the
+run can start up to 4 hours late; after that, the night is skipped. A local date has at most one nightly run, so a later
+start time that you set after that date's run has started applies from the next date. Nightly runs appear in **Collections** with the requester
 `system:server-collection-schedule`, for report readers, approvers and administrators.
+
+`NightlyRunTime` replaced `NightlyRunUtc`. A Worker whose configuration still sets the old one does not start: remove it and
+set the local time. The portal shows its times in the `TimeZone` of its own configuration, so use the same value there.
 
 Deletion removes finished collections and their jobs, at most 200 a minute for each Worker, and cannot be undone without a database
 backup. The latest successful result and the latest attempt of each server always stay, so the patch report does not

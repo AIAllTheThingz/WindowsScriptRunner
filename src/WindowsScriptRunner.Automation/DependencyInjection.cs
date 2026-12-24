@@ -31,6 +31,10 @@ public static class DependencyInjection
             .Validate(
                 options => options.RetentionDays is >= 0 and <= 3650,
                 "RetentionDays must be between 0, which keeps everything, and 3650.")
+            // An ignored old setting would end the nightly runs without a word.
+            .Validate(
+                _ => string.IsNullOrEmpty(remoteSection["NightlyRunUtc"]),
+                "NightlyRunUtc was replaced by NightlyRunTime, which is local time in the TimeZone setting.")
             .ValidateOnStart();
 
         var localEnabled = IsEnabled(section);

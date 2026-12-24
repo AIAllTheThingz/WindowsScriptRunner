@@ -182,7 +182,7 @@ public sealed class PatchReportPersistenceTests
             new Infrastructure.Persistence.Queue.SqlWorkerCoordinationClock(
                 context,
                 NullLogger<Infrastructure.Persistence.Queue.SqlWorkerCoordinationClock>.Instance))
-            .HandleAsync(CancellationToken.None);
+            .HandleAsync(TimeZoneInfo.Utc, CancellationToken.None);
 
     private sealed class FixedCurrentUser : ICurrentUser
     {

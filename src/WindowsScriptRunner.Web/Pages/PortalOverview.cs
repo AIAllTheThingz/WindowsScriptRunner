@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using WindowsScriptRunner.Application.Abstractions;
+using WindowsScriptRunner.Application.Time;
 using WindowsScriptRunner.Contracts.Workers;
 using WindowsScriptRunner.Domain.ValueObjects;
 using WindowsScriptRunner.Web.Security;
@@ -34,6 +35,6 @@ internal static class PortalOverview
     public static string FormatDate(DateOnly value) =>
         value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-    public static string FormatUtc(DateTimeOffset? value) =>
-        value?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? "Never";
+    public static string FormatOrNever(this TimeZoneInfo timeZone, DateTimeOffset? value) =>
+        value is { } time ? timeZone.Format(time) : "Never";
 }

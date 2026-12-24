@@ -99,16 +99,18 @@ not change until the restart.
 This works for Windows Server 2016 and later, where updates are cumulative. Older versions appear as
 *Unknown build*. The report shows the Windows patch level only, not SQL Server or other products.
 
-**Nightly schedule.** A Worker setting holds the start time in UTC; empty, the default, means no nightly
-run. The approved time is 08:00, for all enabled servers. The Worker checks once a minute with the SQL Server
-clock and uses the same request as an operator, so servers with an open collection are left out.
+**Nightly schedule.** A Worker setting holds the local start time; empty, the default, means no nightly
+run. The approved time is 02:00 Central Time, for all enabled servers. The Worker checks once a minute with the SQL
+Server clock and uses the same request as an operator, so servers with an open collection are left out. The start time was
+in UTC until 2026-12-24. It changed because the team works in Central Time and the run moved by an hour twice a year.
 
-- A night has one run, whatever the number of Workers. The run identifier is made from the UTC date, and the audit event
+- A night has one run, whatever the number of Workers. The run identifier is made from the local date, and the audit event
   of a run has the same identifier. Its primary key refuses a second run in the transaction that would
   create the jobs. No table or migration was added for this.
 - A run may start up to 4 hours late, for example after a Worker was down. Later than that, the night is skipped.
   Turning the schedule on at midday therefore starts nothing until the next night.
 - The requester and the audit actor are `system:server-collection-schedule`.
+- The database keeps UTC, because Workers compare stored times. Only the start time, the portal and the CSV download are local.
 
 **Data retention.** A second Worker setting holds the number of days; 0, the default, keeps everything. The
 approved value is 90. Each Worker deletes at most 200 collections with their jobs a minute, counted in whole

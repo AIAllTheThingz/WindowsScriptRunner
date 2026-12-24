@@ -21,7 +21,7 @@ else
                     <th scope="col">Build</th>
                     <th scope="col">Lowest revision</th>
                     <th scope="col">Released</th>
-                    <th scope="col">Last changed (UTC)</th>
+                    <th scope="col">Last changed (@LocalZone.Describe())</th>
                 </tr>
             </thead>
             <tbody>
@@ -31,7 +31,7 @@ else
                     <td><a asp-page="/Administration/PatchBaselines/Edit" asp-route-existingBuild="@baseline.Build">@baseline.Build</a></td>
                     <td>@baseline.Revision</td>
                     <td>@PortalOverview.FormatDate(baseline.ReleaseDate)</td>
-                    <td>@PortalOverview.FormatUtc(baseline.UpdatedUtc)</td>
+                    <td>@LocalZone.FormatOrNever(baseline.UpdatedUtc)</td>
                 </tr>
             }
             </tbody>

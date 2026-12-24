@@ -36,11 +36,11 @@
 
 <h2>Approvals</h2>
 <table class="table">
-    <thead><tr><th>Decision</th><th>Approver</th><th>Time (UTC)</th><th>Comment</th></tr></thead>
+    <thead><tr><th>Decision</th><th>Approver</th><th>Time (@LocalZone.Describe())</th><th>Comment</th></tr></thead>
     <tbody>
     @foreach (var approval in Model.Job.Approvals)
     {
-        <tr><td>@approval.Decision</td><td>@approval.Approver</td><td>@approval.DecisionUtc.UtcDateTime</td><td>@approval.Comment</td></tr>
+        <tr><td>@approval.Decision</td><td>@approval.Approver</td><td>@LocalZone.Format(approval.DecisionUtc)</td><td>@approval.Comment</td></tr>
     }
     </tbody>
 </table>

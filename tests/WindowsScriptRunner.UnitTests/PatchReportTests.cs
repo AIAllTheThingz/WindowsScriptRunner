@@ -55,6 +55,27 @@ public sealed class PatchReportTests
 
         Assert.Equal(0, Compare(releaseDay, Build, 1, releaseDay).DaysBehind);
         Assert.Equal(1, Compare(releaseDay, Build, 1, releaseDay.AddSeconds(1)).DaysBehind);
+
+        // 19:00 in Central Time is already the next day in UTC, and a baseline may have that date.
+        var evening = new DateTimeOffset(2026, 7, 14, 19, 0, 0, TimeSpan.FromHours(-5));
+        Assert.Equal(0, Compare(evening, Build, 1, evening).DaysBehind);
+        Assert.Equal(0, Compare(evening, Build, 1, evening.AddDays(-1)).DaysBehind);
+    }
+
+    [Theory]
+    [InlineData("Central Standard Time", "2026-01-24T12:00:00Z", "Central Time", "2026-01-24 06:00:00")]
+    [InlineData("Central Standard Time", "2026-07-24T02:00:00Z", "Central Time", "2026-07-23 21:00:00")]
+    [InlineData("UTC", "2026-07-24T02:00:00Z", "UTC", "2026-07-24 02:00:00")]
+    public void TheDownloadShowsLocalTimeAndNamesTheZone(string zone, string collected, string name, string expected)
+    {
+        var collectedUtc = DateTimeOffset.Parse(collected, System.Globalization.CultureInfo.InvariantCulture);
+
+        var csv = PatchReport.ToCsv(
+            [Compare(collectedUtc, Build, 5700, collectedUtc)],
+            TimeZoneInfo.FindSystemTimeZoneById(zone));
+
+        Assert.Contains($",\"Collected ({name})\"\r\n", csv, StringComparison.Ordinal);
+        Assert.EndsWith($",\"{expected}\"\r\n", csv, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -75,7 +96,9 @@ public sealed class PatchReportTests
     {
         var item = Compare(Now, Build, 5700);
 
-        var csv = PatchReport.ToCsv([item with { Server = item.Server with { Owner = owner, OsName = owner } }]);
+        var csv = PatchReport.ToCsv(
+            [item with { Server = item.Server with { Owner = owner, OsName = owner } }],
+            TimeZoneInfo.Utc);
 
         Assert.Equal(
             "\"Server\",\"Environment\",\"Owner\",\"Result\",\"Days behind\",\"Restart pending\",\"Windows\"," +
@@ -89,7 +112,7 @@ public sealed class PatchReportTests
     public void AServerWithoutAnswersHasEmptyCells() =>
         Assert.EndsWith(
             "\"web01.contoso.com\",\"Production\",\"Web team\",\"No recent data\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"\r\n",
-            PatchReport.ToCsv([Compare(null, null, null)]),
+            PatchReport.ToCsv([Compare(null, null, null)], TimeZoneInfo.Utc),
             StringComparison.Ordinal);
 
     [Theory]

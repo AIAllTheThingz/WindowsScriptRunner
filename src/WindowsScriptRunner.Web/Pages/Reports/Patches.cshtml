@@ -75,7 +75,7 @@ else
                     <th scope="col">Windows</th>
                     <th scope="col">Build</th>
                     <th scope="col">Baseline</th>
-                    <th scope="col">Collected (UTC)</th>
+                    <th scope="col">Collected (@LocalZone.Describe())</th>
                 </tr>
             </thead>
             <tbody>
@@ -97,7 +97,7 @@ else
                         <td>@item.Server.Build.@item.Server.Revision</td>
                         <td>@(item.Baseline is { } baseline ? $"{baseline.Build}.{baseline.Revision}" : "None")</td>
                     }
-                    <td>@PortalOverview.FormatUtc(item.Server.CollectedUtc)</td>
+                    <td>@LocalZone.FormatOrNever(item.Server.CollectedUtc)</td>
                 </tr>
             }
             </tbody>
