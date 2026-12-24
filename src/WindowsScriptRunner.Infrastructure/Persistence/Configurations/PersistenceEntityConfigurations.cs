@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using WindowsScriptRunner.Infrastructure.Persistence.Entities;
+using WindowsScriptRunner.Reporting;
 
 namespace WindowsScriptRunner.Infrastructure.Persistence.Configurations;
 
@@ -490,6 +491,55 @@ internal sealed class ServerConfiguration : IEntityTypeConfiguration<ServerEntit
         builder.Property(entity => entity.UpdatedUtc).HasColumnType("datetimeoffset(7)");
         builder.Property(entity => entity.RowVersion).IsRowVersion().IsConcurrencyToken();
         builder.HasIndex(entity => entity.Name).IsUnique().HasDatabaseName("UX_Servers_Name");
+        builder.HasOne<JobEntity>()
+            .WithMany()
+            .HasForeignKey(entity => entity.LastCollectionJobId)
+            .OnDelete(DeleteBehavior.NoAction);
+    }
+}
+
+internal sealed class ServerCollectionConfiguration : IEntityTypeConfiguration<ServerCollectionEntity>
+{
+    public void Configure(EntityTypeBuilder<ServerCollectionEntity> builder)
+    {
+        builder.ToTable(
+            "ServerCollections",
+            "wsr",
+            table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_ServerCollections_RunId",
+                    "[RunId] <> '00000000-0000-0000-0000-000000000000'");
+                table.HasCheckConstraint(
+                    "CK_ServerCollections_Failure",
+                    "[Failure] COLLATE Latin1_General_100_BIN2 IN ('Unreachable','AccessDenied','InvalidAnswer','EndpointMissing')");
+                table.HasCheckConstraint(
+                    "CK_ServerCollections_Inventory",
+                    "([CollectedUtc] IS NULL AND [OsName] IS NULL AND [OsEdition] IS NULL AND [Build] IS NULL AND " +
+                    "[Revision] IS NULL AND [LastUpdateDate] IS NULL AND [LastStartUtc] IS NULL AND " +
+                    "[RestartPending] IS NULL) OR " +
+                    "([Failure] IS NULL AND [CollectedUtc] IS NOT NULL AND LEN([OsName]) > 0 AND " +
+                    "LEN([OsEdition]) > 0 AND [Build] > 0 AND [Revision] >= 0 AND [LastStartUtc] IS NOT NULL AND " +
+                    "[RestartPending] IS NOT NULL)");
+            });
+        builder.HasKey(entity => entity.JobId);
+        builder.Property(entity => entity.JobId).ValueGeneratedNever();
+        builder.Property(entity => entity.Failure).HasMaxLength(32);
+        builder.Property(entity => entity.CollectedUtc).HasColumnType("datetimeoffset(7)");
+        builder.Property(entity => entity.OsName)
+            .HasMaxLength(RemoteServerInventoryReportParser.MaximumOsNameLength);
+        builder.Property(entity => entity.OsEdition)
+            .HasMaxLength(RemoteServerInventoryReportParser.MaximumOsEditionLength);
+        builder.Property(entity => entity.LastStartUtc).HasColumnType("datetimeoffset(7)");
+        builder.HasIndex(entity => entity.RunId).HasDatabaseName("IX_ServerCollections_RunId");
+        builder.HasOne(entity => entity.Job)
+            .WithOne()
+            .HasForeignKey<ServerCollectionEntity>(entity => entity.JobId)
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne(entity => entity.Server)
+            .WithMany()
+            .HasForeignKey(entity => entity.ServerId)
+            .OnDelete(DeleteBehavior.NoAction);
     }
 }
 

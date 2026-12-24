@@ -27,6 +27,7 @@ public sealed class WindowsScriptRunnerDbContext(DbContextOptions<WindowsScriptR
     internal DbSet<WorkerNodeEntity> WorkerNodes => Set<WorkerNodeEntity>();
     internal DbSet<WorkerCapabilityEntity> WorkerCapabilities => Set<WorkerCapabilityEntity>();
     internal DbSet<ServerEntity> Servers => Set<ServerEntity>();
+    internal DbSet<ServerCollectionEntity> ServerCollections => Set<ServerCollectionEntity>();
     internal DbSet<CredentialReferenceEntity> CredentialReferences => Set<CredentialReferenceEntity>();
     internal DbSet<AuditEventEntity> AuditEvents => Set<AuditEventEntity>();
     internal DbSet<AuditEventPropertyEntity> AuditEventProperties => Set<AuditEventPropertyEntity>();

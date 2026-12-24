@@ -12,6 +12,7 @@ using WindowsScriptRunner.Domain.Scripts;
 using WindowsScriptRunner.Domain.Servers;
 using WindowsScriptRunner.Domain.ValueObjects;
 using WindowsScriptRunner.Domain.Workers;
+using WindowsScriptRunner.Reporting;
 
 namespace WindowsScriptRunner.Application.Abstractions;
 
@@ -74,6 +75,19 @@ public interface IPortalOverviewReader
         int skip,
         int maximumCount,
         CancellationToken cancellationToken);
+    Task<IReadOnlyList<string>> ListEnabledServerEnvironmentsAsync(CancellationToken cancellationToken);
+    /// <summary>Newest first. A null run identifier means every run.</summary>
+    Task<IReadOnlyList<ServerCollectionRunResponse>> ListCollectionRunsAsync(
+        UserIdentity? requester,
+        Guid? runId,
+        int maximumCount,
+        CancellationToken cancellationToken);
+    Task<IReadOnlyList<ServerCollectionResponse>> ListCollectionsAsync(
+        UserIdentity? requester,
+        Guid runId,
+        int skip,
+        int maximumCount,
+        CancellationToken cancellationToken);
 }
 
 public interface IScriptDefinitionRepository
@@ -92,14 +106,45 @@ public interface IWorkerNodeRepository
     Task UpdateAsync(WorkerNode workerNode, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// An enabled server with its unfinished collection job, if any. <c>UnclaimedSinceUtc</c> is set while no Worker has
+/// taken that job.
+/// </summary>
+public sealed record EnabledServer(
+    ManagedServer Server,
+    JobId? OpenJobId = null,
+    DateTimeOffset? UnclaimedSinceUtc = null);
+
 public interface IManagedServerRepository
 {
     Task<ManagedServer?> GetByIdAsync(ManagedServerId id, CancellationToken cancellationToken);
     Task<IReadOnlyList<ManagedServer>> ListByNameAsync(
         IReadOnlyCollection<ServerName> names,
         CancellationToken cancellationToken);
+    /// <summary>A null environment means all.</summary>
+    Task<IReadOnlyList<EnabledServer>> ListEnabledAsync(
+        string? environment,
+        CancellationToken cancellationToken);
     Task AddAsync(ManagedServer server, CancellationToken cancellationToken);
     Task UpdateAsync(ManagedServer server, CancellationToken cancellationToken);
+}
+
+public interface IServerCollectionRepository
+{
+    /// <summary>
+    /// Links a new job to its run and makes it the server's current collection. The server must be loaded in this
+    /// scope, so that two requests at the same moment cannot both collect from it.
+    /// </summary>
+    Task AddAsync(Guid runId, ManagedServerId serverId, JobId jobId, CancellationToken cancellationToken);
+    Task RecordInventoryAsync(
+        JobId jobId,
+        ValidatedServerInventory inventory,
+        DateTimeOffset collectedUtc,
+        CancellationToken cancellationToken);
+    Task RecordFailureAsync(
+        JobId jobId,
+        ServerCollectionFailure failure,
+        CancellationToken cancellationToken);
 }
 
 public interface ICredentialReferenceRepository

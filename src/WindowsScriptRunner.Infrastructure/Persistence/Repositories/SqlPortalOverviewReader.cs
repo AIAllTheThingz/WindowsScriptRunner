@@ -14,7 +14,7 @@ public sealed class SqlPortalOverviewReader(
     WindowsScriptRunnerDbContext dbContext,
     ILogger<SqlPortalOverviewReader> logger) : IPortalOverviewReader
 {
-    private static readonly string[] FinishedStatuses =
+    internal static readonly string[] FinishedStatuses =
     [
         nameof(JobStatus.Completed),
         nameof(JobStatus.CompletedWithWarnings),
@@ -138,6 +138,88 @@ public sealed class SqlPortalOverviewReader(
                     item.UpdatedUtc))
                 .ToListAsync(cancellationToken),
             logger);
+    }
+
+    public async Task<IReadOnlyList<string>> ListEnabledServerEnvironmentsAsync(
+        CancellationToken cancellationToken) =>
+        await SqlExceptionTranslator.ExecuteAsync(
+            () => dbContext.Servers
+                .Where(item => item.IsEnabled)
+                .Select(item => item.Environment)
+                .Distinct()
+                .OrderBy(environment => environment)
+                .ToListAsync(cancellationToken),
+            logger);
+
+    public async Task<IReadOnlyList<ServerCollectionRunResponse>> ListCollectionRunsAsync(
+        UserIdentity? requester,
+        Guid? runId,
+        int maximumCount,
+        CancellationToken cancellationToken)
+    {
+        ValidateMaximumCount(maximumCount);
+        // Every job in a run has the same requester and creation time.
+        return await SqlExceptionTranslator.ExecuteAsync(
+            () => dbContext.ServerCollections
+                .Where(item => runId == null || item.RunId == runId)
+                .Join(
+                    JobsFor(requester),
+                    item => item.JobId,
+                    job => job.Id,
+                    (item, job) => new { item.RunId, item.CollectedUtc, job.RequestedBy, job.CreatedUtc, job.Status })
+                .GroupBy(item => new { item.RunId, item.RequestedBy, item.CreatedUtc })
+                .OrderByDescending(run => run.Key.CreatedUtc)
+                .ThenBy(run => run.Key.RunId)
+                .Take(maximumCount)
+                .Select(run => new ServerCollectionRunResponse(
+                    run.Key.RunId,
+                    run.Key.RequestedBy,
+                    run.Key.CreatedUtc,
+                    run.Count(),
+                    run.Count(item => FinishedStatuses.Contains(item.Status)),
+                    run.Count(item => item.CollectedUtc != null)))
+                .ToListAsync(cancellationToken),
+            logger);
+    }
+
+    public async Task<IReadOnlyList<ServerCollectionResponse>> ListCollectionsAsync(
+        UserIdentity? requester,
+        Guid runId,
+        int skip,
+        int maximumCount,
+        CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(skip);
+        ValidateMaximumCount(maximumCount);
+        return await SqlExceptionTranslator.ExecuteAsync(
+            () => CollectionsFor(requester)
+                .Where(item => item.RunId == runId)
+                .OrderBy(item => item.Server.Name)
+                .Skip(skip)
+                .Take(maximumCount)
+                .Select(item => new ServerCollectionResponse(
+                    item.JobId,
+                    item.Server.Name,
+                    item.Job.Status,
+                    item.Failure,
+                    item.CollectedUtc,
+                    item.OsName,
+                    item.OsEdition,
+                    item.Build,
+                    item.Revision,
+                    item.LastUpdateDate,
+                    item.LastStartUtc,
+                    item.RestartPending))
+                .ToListAsync(cancellationToken),
+            logger);
+    }
+
+    private IQueryable<ServerCollectionEntity> CollectionsFor(UserIdentity? requester)
+    {
+        var collections = dbContext.ServerCollections.AsNoTracking();
+        return requester is null
+            ? collections
+            : collections.Where(item => item.Job.RequestedBy == requester.Value);
     }
 
     private IQueryable<JobEntity> JobsFor(UserIdentity? requester)

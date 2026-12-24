@@ -20,6 +20,7 @@ Protected portal pages include:
 - `/Jobs/Request` for an antiforgery-protected `WindowsScriptRunner.JobOperator` request of the fixed local,
   parameterless, ReadOnly/DryRun Local Host Inventory package; the canonical authenticated actor is
   supplied by `ICurrentUser` and the request queues the eligible local Worker atomically;
+- `/Collections` for server collection runs, `/Collections/Details/{runId:guid}` for the result of each server, and `/Collections/Request` for an antiforgery-protected `WindowsScriptRunner.JobOperator` request;
 - `/Reports/LocalHostInventory` and `/Reports/LocalHostInventory/Details/{reportId:guid}` for safe typed inventory list, lookup, and detail; and
 - `/Approvals` and `/Approvals/Review/{jobId:guid}` for authorized antiforgery-protected approval/rejection review.
 

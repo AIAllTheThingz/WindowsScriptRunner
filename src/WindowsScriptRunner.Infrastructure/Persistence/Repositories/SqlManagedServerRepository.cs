@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using WindowsScriptRunner.Application.Abstractions;
 using WindowsScriptRunner.Application.Exceptions;
+using WindowsScriptRunner.Domain;
 using WindowsScriptRunner.Domain.Identifiers;
 using WindowsScriptRunner.Domain.Servers;
 using WindowsScriptRunner.Domain.ValueObjects;
@@ -34,6 +35,36 @@ public sealed class SqlManagedServerRepository(
         return LoadAsync(
             dbContext.Servers.Where(item => EF.Parameter(values).Contains(item.Name)),
             cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<EnabledServer>> ListEnabledAsync(
+        string? environment,
+        CancellationToken cancellationToken)
+    {
+        var servers = await LoadAsync(
+            dbContext.Servers.Where(item =>
+                item.IsEnabled && (environment == null || item.Environment == environment)),
+            cancellationToken);
+        var open = await SqlExceptionTranslator.ExecuteAsync(
+            () => dbContext.Servers
+                .Join(
+                    dbContext.Jobs.Where(job => !SqlPortalOverviewReader.FinishedStatuses.Contains(job.Status)),
+                    item => item.LastCollectionJobId,
+                    job => job.Id,
+                    (item, job) => new
+                    {
+                        item.Id,
+                        JobId = job.Id,
+                        job.CreatedUtc,
+                        IsUnclaimed = job.Status == nameof(JobStatus.DryRunQueued) && job.Lease == null,
+                    })
+                .ToDictionaryAsync(item => item.Id, cancellationToken),
+            logger);
+        return servers
+            .Select(server => open.TryGetValue(server.Id.Value, out var job)
+                ? new EnabledServer(server, new JobId(job.JobId), job.IsUnclaimed ? job.CreatedUtc : null)
+                : new EnabledServer(server))
+            .ToArray();
     }
 
     public Task AddAsync(ManagedServer server, CancellationToken cancellationToken)

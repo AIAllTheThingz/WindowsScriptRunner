@@ -2,7 +2,7 @@
 
 ## Scope
 
-The secure process-lifetime boundary for PowerShell 7 on Windows is reused by exactly one production artifact, `windows.local-host-inventory` `1.0.0`, while retaining the controlled integration fixture. The boundary does not select arbitrary scripts, accept command text, retrieve credentials, perform remoting, or persist reports itself. After successful execution, separate Reporting and Application layers validate and persist only the reviewed typed result.
+The secure process-lifetime boundary for PowerShell 7 on Windows is reused by exactly two production artifacts, `windows.local-host-inventory` and `windows.remote-server-inventory`, both `1.0.0`, while retaining the controlled integration fixture. The boundary does not select arbitrary scripts, accept command text, retrieve credentials, perform remoting, or persist reports itself; the remote package's own script does the remoting. After successful execution, separate Reporting and Application layers validate and persist only the reviewed typed result.
 
 Out-of-process execution keeps PowerShell engine types and runspaces out of the application and gives the boundary operating-system process handles, separate pipes, exit codes, time limits, and tree termination. Windows PowerShell 5.1 is rejected: only a compatible PowerShell Core `pwsh.exe` is accepted.
 

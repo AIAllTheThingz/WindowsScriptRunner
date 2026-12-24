@@ -81,3 +81,7 @@ Applying the migration does not backfill accepted DryRun evidence. To avoid fabr
 ## Server list migration
 
 `20261222024446_AddServers` creates `wsr.Servers` with its primary key, check constraints, `rowversion` and unique name index. It changes no existing table and copies no data. The down migration drops the table and therefore the server list; the audit events remain.
+
+## Server collection migration
+
+`20261224020546_AddServerCollections` creates `wsr.ServerCollections`, one row for each collection job with its run, server, and typed result or failure reason. It also adds the nullable column `LastCollectionJobId` to `wsr.Servers`. It copies no data. The down migration drops both and therefore every collected result; the jobs and audit events remain.

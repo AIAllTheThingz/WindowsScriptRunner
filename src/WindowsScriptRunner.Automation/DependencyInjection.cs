@@ -2,6 +2,8 @@ using System.Globalization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using WindowsScriptRunner.Application.Queue;
+using WindowsScriptRunner.Domain.Exceptions;
+using WindowsScriptRunner.Domain.ValueObjects;
 using WindowsScriptRunner.PowerShell;
 using WindowsScriptRunner.Reporting;
 
@@ -23,30 +25,70 @@ public static class DependencyInjection
                 options => !options.RegisterOnStartup || options.Enabled,
                 "Package registration requires package enablement.")
             .ValidateOnStart();
+        var remoteSection = configuration.GetSection(RemoteServerInventoryPackageOptions.SectionName);
+        services.AddOptions<RemoteServerInventoryPackageOptions>().Bind(remoteSection);
 
-        var enabled = ReadBoolean(section, nameof(LocalHostInventoryPackageOptions.Enabled));
-        var registerOnStartup = ReadBoolean(
-            section,
-            nameof(LocalHostInventoryPackageOptions.RegisterOnStartup));
-        if (registerOnStartup && !enabled)
-        {
-            throw new InvalidOperationException(
-                "Package registration requires package enablement.");
-        }
-
-        if (!enabled)
+        var localEnabled = IsEnabled(section);
+        var remoteEnabled = IsEnabled(remoteSection);
+        if (!localEnabled && !remoteEnabled)
         {
             return services;
         }
 
         EnsureCompatiblePowerShellConfiguration(configuration);
         services.AddPowerShellExecutionBoundary(configuration);
-        services.AddSingleton<LocalHostInventoryArtifactCatalog>();
-        services.AddSingleton<LocalHostInventoryReportParser>();
-        services.AddSingleton<LocalHostInventoryPackageRegistrar>();
-        services.AddSingleton<IJobWorkHandler, LocalHostInventoryJobWorkHandler>();
-        services.AddHostedService<LocalHostInventoryPackageStartupService>();
+        if (localEnabled)
+        {
+            services.AddSingleton<LocalHostInventoryArtifactCatalog>();
+            services.AddSingleton<LocalHostInventoryReportParser>();
+            services.AddSingleton<LocalHostInventoryPackageRegistrar>();
+            services.AddSingleton<IJobWorkHandler, LocalHostInventoryJobWorkHandler>();
+            services.AddHostedService<LocalHostInventoryPackageStartupService>();
+        }
+
+        if (remoteEnabled)
+        {
+            EnsureDomainSuffixes(remoteSection);
+            services.AddSingleton<IJobWorkHandler, RemoteServerInventoryJobWorkHandler>();
+            services.AddHostedService<RemoteServerInventoryPackageStartupService>();
+        }
+
         return services;
+    }
+
+    private static bool IsEnabled(IConfigurationSection section)
+    {
+        var enabled = ReadBoolean(section, nameof(LocalHostInventoryPackageOptions.Enabled));
+        if (!enabled && ReadBoolean(section, nameof(LocalHostInventoryPackageOptions.RegisterOnStartup)))
+        {
+            throw new InvalidOperationException(
+                "Package registration requires package enablement.");
+        }
+
+        return enabled;
+    }
+
+    private static void EnsureDomainSuffixes(IConfigurationSection section)
+    {
+        var suffixes = section
+            .GetSection(nameof(RemoteServerInventoryPackageOptions.AllowedDomainSuffixes))
+            .Get<string[]>() ?? [];
+        try
+        {
+            // A suffix has the same form as a server name: at least two labels, no wildcard and no leading period.
+            if (suffixes.Length > 0 && suffixes.All(suffix =>
+                string.Equals(new ServerName(suffix).Value, suffix, StringComparison.OrdinalIgnoreCase)))
+            {
+                return;
+            }
+        }
+        catch (DomainValidationException)
+        {
+        }
+
+        throw new InvalidOperationException(
+            $"'{section.Path}:{nameof(RemoteServerInventoryPackageOptions.AllowedDomainSuffixes)}' must list at least " +
+            "one full DNS domain, such as corp.contoso.com.");
     }
 
     private static bool ReadBoolean(IConfigurationSection section, string key)

@@ -62,6 +62,38 @@ public sealed class ProductionAutomationHandlerTests
                 .AddProductionAutomation(insufficientTimeoutConfiguration));
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("com")]
+    [InlineData("*.contoso.com")]
+    [InlineData(".contoso.com")]
+    public void RemoteInventoryNeedsAFullDomain(string? suffix)
+    {
+        Assert.Throws<InvalidOperationException>(
+            () => new ServiceCollection().AddProductionAutomation(RemoteConfiguration(suffix)));
+    }
+
+    [Fact]
+    public void BothPackagesCanBeEnabledTogether()
+    {
+        var services = new ServiceCollection();
+        services.AddProductionAutomation(RemoteConfiguration("contoso.com", localEnabled: true));
+
+        Assert.Equal(2, services.Count(service => service.ServiceType == typeof(IJobWorkHandler)));
+        Assert.Single(services, service => service.ServiceType == typeof(IPowerShellExecutionBoundary));
+    }
+
+    private static IConfiguration RemoteConfiguration(string? suffix, bool localEnabled = false) =>
+        new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Automation:LocalHostInventory:Enabled"] = localEnabled.ToString(),
+                ["Automation:RemoteServerInventory:Enabled"] = "true",
+                ["Automation:RemoteServerInventory:AllowedDomainSuffixes:0"] = suffix,
+            })
+            .Build();
+
     [Fact]
     public async Task SuccessfulReviewedExecutionCompletesAndResolvesLeaseWithoutPersistingOutput()
     {

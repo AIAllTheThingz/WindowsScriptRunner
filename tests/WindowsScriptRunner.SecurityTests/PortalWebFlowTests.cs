@@ -14,6 +14,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using WindowsScriptRunner.Application.Abstractions;
 using WindowsScriptRunner.Application.Reports;
+using WindowsScriptRunner.Application.Servers;
 using WindowsScriptRunner.Automation;
 using WindowsScriptRunner.Contracts.Jobs;
 using WindowsScriptRunner.Contracts.Servers;
@@ -27,6 +28,7 @@ using WindowsScriptRunner.Domain.Scripts;
 using WindowsScriptRunner.Domain.Servers;
 using WindowsScriptRunner.Domain.ValueObjects;
 using WindowsScriptRunner.Domain.Workers;
+using WindowsScriptRunner.Reporting;
 using WindowsScriptRunner.Web.Pages.Reports.LocalHostInventory;
 using WindowsScriptRunner.Web.Security;
 
@@ -403,6 +405,74 @@ public sealed class PortalWebFlowTests
             (await SendAsAsync(client, HttpMethod.Post, path, RequesterSid, AdministratorGroupSid, form)).StatusCode);
         Assert.Equal(0, factory.State.CommitCount);
         Assert.Empty(factory.State.Servers);
+    }
+
+    [Fact]
+    public async Task OperatorCollectsServerInventoryAndOnlyAllowedUsersSeeIt()
+    {
+        using var factory = new PortalWebApplicationFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        const string path = "/Collections/Request";
+        factory.State.Servers.Add(new ManagedServer(
+            ManagedServerId.New(),
+            new ServerName("web01.contoso.com"),
+            "Production",
+            "Web team",
+            true,
+            factory.State.Job.CreatedUtc));
+        Task<HttpResponseMessage> GetAsync(string target, string user, string? group = null) =>
+            SendAsAsync(client, HttpMethod.Get, target, user, group);
+        async Task<HttpResponseMessage> CollectAsync(string? environment, bool withToken = true)
+        {
+            var form = new Dictionary<string, string> { ["Environment"] = environment ?? string.Empty };
+            if (withToken)
+            {
+                form["__RequestVerificationToken"] = ExtractAntiforgeryToken(
+                    await (await GetAsync(path, RequesterSid, OperatorGroupSid)).Content.ReadAsStringAsync());
+            }
+
+            return await SendAsAsync(client, HttpMethod.Post, path, RequesterSid, OperatorGroupSid, form);
+        }
+
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await GetAsync(path, RequesterSid, $"{ReportReaderGroupSid}|{ApproverGroupSid}")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await CollectAsync(null, withToken: false)).StatusCode);
+        var unknown = await CollectAsync("Unknown");
+        Assert.Contains(
+            "There are no enabled servers",
+            await unknown.Content.ReadAsStringAsync(),
+            StringComparison.Ordinal);
+        Assert.Equal(0, factory.State.CommitCount);
+
+        var started = await CollectAsync("Production");
+        var details = $"/Collections/Details/{factory.State.CollectionRunId}";
+        Assert.Equal(HttpStatusCode.Redirect, started.StatusCode);
+        Assert.Equal(details, started.Headers.Location!.OriginalString);
+        Assert.Equal((1, 1), (factory.State.CommitCount, factory.State.AuditCount));
+        Assert.Equal("web01.contoso.com", Assert.Single(factory.State.RequestedJob!.Targets).Name.Value);
+        Assert.Contains(
+            "already being collected",
+            await (await CollectAsync(null)).Content.ReadAsStringAsync(),
+            StringComparison.Ordinal);
+
+        foreach (var (user, group) in new[] { (RequesterSid, OperatorGroupSid), (OtherUserSid, ReportReaderGroupSid) })
+        {
+            var markup = await (await GetAsync(details, user, group)).Content.ReadAsStringAsync();
+            Assert.Contains("Access denied", markup, StringComparison.Ordinal);
+            Assert.Contains("20348.5622", markup, StringComparison.Ordinal);
+            Assert.Contains("&lt;b&gt;Windows&lt;/b&gt;", markup, StringComparison.Ordinal);
+            Assert.Contains(
+                details,
+                await (await GetAsync("/Collections", user, group)).Content.ReadAsStringAsync(),
+                StringComparison.Ordinal);
+        }
+
+        Assert.Equal(HttpStatusCode.NotFound, (await GetAsync(details, OtherUserSid, OperatorGroupSid)).StatusCode);
+        Assert.Contains(
+            "No collections to show.",
+            await (await GetAsync("/Collections", OtherUserSid, OperatorGroupSid)).Content.ReadAsStringAsync(),
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -952,6 +1022,7 @@ public sealed class PortalWebFlowTests
                 services.RemoveAll<IJobReportRepository>();
                 services.RemoveAll<IWorkerNodeRepository>();
                 services.RemoveAll<IManagedServerRepository>();
+                services.RemoveAll<IServerCollectionRepository>();
                 services.RemoveAll<IAuditWriter>();
                 services.RemoveAll<IUnitOfWork>();
                 services.RemoveAll<IWorkerCoordinationClock>();
@@ -967,6 +1038,7 @@ public sealed class PortalWebFlowTests
                 services.AddScoped<IJobReportRepository, PortalReportRepository>();
                 services.AddScoped<IWorkerNodeRepository, PortalWorkerRepository>();
                 services.AddScoped<IManagedServerRepository, PortalServerRepository>();
+                services.AddScoped<IServerCollectionRepository, PortalServerCollectionRepository>();
                 services.AddScoped<IAuditWriter, PortalAuditWriter>();
                 services.AddScoped<IUnitOfWork, PortalUnitOfWork>();
                 services.AddSingleton<IWorkerCoordinationClock, PortalClock>();
@@ -1071,6 +1143,7 @@ public sealed class PortalWebFlowTests
         internal UserIdentity OtherRequester { get; }
         internal string SecureReference { get; }
         internal List<ManagedServer> Servers { get; } = [];
+        internal Guid? CollectionRunId { get; set; }
         internal int AuditCount { get; set; }
         internal int CommitCount { get; set; }
         internal int RequesterReportListCount { get; set; }
@@ -1237,7 +1310,11 @@ public sealed class PortalWebFlowTests
             Task.FromResult<ScriptDefinition?>(
                 state.Script.Id == id
                     ? state.Script
-                    : state.InventoryScript.Id == id ? state.InventoryScript : null);
+                    : state.InventoryScript.Id == id
+                        ? state.InventoryScript
+                        : id == RemoteServerInventoryPackage.DefinitionId
+                            ? RemoteServerInventoryPackage.CreateDefinition(state.Job.CreatedUtc)
+                            : null);
 
         public Task AddAsync(ScriptDefinition definition, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
@@ -1378,6 +1455,50 @@ public sealed class PortalWebFlowTests
                     server.UpdatedUtc))
                 .ToArray());
 
+        public Task<IReadOnlyList<string>> ListEnabledServerEnvironmentsAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<string>>(
+                state.Servers.Select(server => server.Environment).Distinct().ToArray());
+
+        public Task<IReadOnlyList<ServerCollectionRunResponse>> ListCollectionRunsAsync(
+            UserIdentity? requester,
+            Guid? runId,
+            int maximumCount,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ServerCollectionRunResponse>>(
+                IsVisible(requester) && (runId is null || runId == state.CollectionRunId)
+                    ?
+                    [
+                        new(
+                            state.CollectionRunId!.Value,
+                            state.RequestedJob!.RequestedBy.Value,
+                            state.RequestedJob.CreatedUtc,
+                            3,
+                            2,
+                            1),
+                    ]
+                    : []);
+
+        public Task<IReadOnlyList<ServerCollectionResponse>> ListCollectionsAsync(
+            UserIdentity? requester,
+            Guid runId,
+            int skip,
+            int maximumCount,
+            CancellationToken cancellationToken)
+        {
+            Assert.True(IsVisible(requester));
+            var time = state.RequestedJob!.CreatedUtc;
+            return Task.FromResult<IReadOnlyList<ServerCollectionResponse>>(
+            [
+                new(Guid.NewGuid(), "sql01.contoso.com", "Failed", "AccessDenied", null, null, null, null, null, null, null, null),
+                new(Guid.NewGuid(), "sql02.contoso.com", "DryRunQueued", null, null, null, null, null, null, null, null, null),
+                new(Guid.NewGuid(), "web01.contoso.com", "Completed", null, time, "<b>Windows</b>", "ServerStandard", 20348, 5622, null, time, true),
+            ]);
+        }
+
+        private bool IsVisible(UserIdentity? requester) =>
+            state.CollectionRunId is not null &&
+            (requester is null || requester == state.RequestedJob!.RequestedBy);
+
         private IEnumerable<JobSummaryResponse> Jobs(UserIdentity? requester) =>
             new[]
             {
@@ -1400,8 +1521,40 @@ public sealed class PortalWebFlowTests
                 null);
     }
 
+    private sealed class PortalServerCollectionRepository(PortalState state) : IServerCollectionRepository
+    {
+        public Task AddAsync(
+            Guid runId,
+            ManagedServerId serverId,
+            JobId jobId,
+            CancellationToken cancellationToken)
+        {
+            state.CollectionRunId = runId;
+            return Task.CompletedTask;
+        }
+
+        public Task RecordInventoryAsync(
+            JobId jobId,
+            ValidatedServerInventory inventory,
+            DateTimeOffset collectedUtc,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task RecordFailureAsync(
+            JobId jobId,
+            ServerCollectionFailure failure,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
     private sealed class PortalServerRepository(PortalState state) : IManagedServerRepository
     {
+        public Task<IReadOnlyList<EnabledServer>> ListEnabledAsync(
+            string? environment,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<EnabledServer>>(state.Servers
+                .Where(server => server.IsEnabled && (environment is null || server.Environment == environment))
+                .Select(server => new EnabledServer(server, state.CollectionRunId is null ? null : JobId.New()))
+                .ToArray());
+
         public Task<ManagedServer?> GetByIdAsync(ManagedServerId id, CancellationToken cancellationToken) =>
             Task.FromResult(state.Servers.SingleOrDefault(server => server.Id == id));
 

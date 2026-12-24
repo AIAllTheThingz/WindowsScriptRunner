@@ -12,6 +12,9 @@ param(
     [Parameter(Mandatory)]
     [string]$ServiceAccount,
 
+    [ValidateSet('LocalHostInventory', 'RemoteServerInventory')]
+    [string]$Package = 'LocalHostInventory',
+
     [switch]$Upgrade
 )
 
@@ -33,11 +36,21 @@ if ([string]::IsNullOrWhiteSpace($ServiceAccount) -or $ServiceAccount -match '[\
     throw 'ServiceAccount must be a non-empty account name without control characters.'
 }
 
-$relativeArtifactPath = 'automation\windows.local-host-inventory\1.0.0\Collect-LocalHostInventory.ps1'
+$reviewed = @{
+    LocalHostInventory = @{
+        Path = 'automation\windows.local-host-inventory\1.0.0\Collect-LocalHostInventory.ps1'
+        Sha256 = 'b85b29bbfc04dfb9c85f3fcc391e58c1ea0ef8aeeddcb5b796d8968b3729c368'
+    }
+    RemoteServerInventory = @{
+        Path = 'automation\windows.remote-server-inventory\1.0.0\Collect-RemoteServerInventory.ps1'
+        Sha256 = '2960698bfba9535e896d91239c94a3872469640c93b8e4ef0212cbaef1686b6f'
+    }
+}[$Package]
+$relativeArtifactPath = $reviewed.Path
 $sourceArtifact = Join-Path $resolvedPublishRoot $relativeArtifactPath
 Assert-DeploymentFile $sourceArtifact 'Published reviewed PowerShell artifact'
 
-$expectedSha256 = 'b85b29bbfc04dfb9c85f3fcc391e58c1ea0ef8aeeddcb5b796d8968b3729c368'
+$expectedSha256 = $reviewed.Sha256
 $sourceSha256 = (Get-FileHash -LiteralPath $sourceArtifact -Algorithm SHA256).Hash.ToLowerInvariant()
 if ($sourceSha256 -ne $expectedSha256) {
     throw "Published artifact hash mismatch. Expected $expectedSha256, found $sourceSha256."

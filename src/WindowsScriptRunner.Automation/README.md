@@ -2,7 +2,7 @@
 
 Automation is the narrow reviewed bridge from Worker composition to PowerShell execution.
 
-It owns exactly one production package:
+It owns exactly two production packages. The first reads the Worker's own host:
 
 - ID `windows.local-host-inventory`
 - version `1.0.0`
@@ -12,7 +12,9 @@ It owns exactly one production package:
 - JSON report format
 - no parameters, credentials, remoting, network calls, or side effects
 
-The catalog compile-pins the package identity, stable definition/version IDs, relative artifact path, SHA-256, empty parameter allowlist, minimum PowerShell version, and timeout. Configuration may only enable the package, opt into idempotent registration, and select trusted and working roots.
+`windows.remote-server-inventory` `1.0.0` reads one server from the server list. It has the same risk, phase and format. It gets one allowlisted argument, the server name, and connects with Kerberos as the Worker's service account. The Worker's own `Automation:RemoteServerInventory:AllowedDomainSuffixes` decides which servers it may contact. See [inventory endpoint](../../deployment/jea/README.md).
+
+Each package compile-pins its identity, stable definition/version IDs, relative artifact path, SHA-256, argument allowlist, minimum PowerShell version, and timeout. Configuration may only enable a package, opt into idempotent registration, select trusted and working roots, and limit the domains.
 
 The handler validates current fenced ownership and the pinned script, starts DryRun, invokes only the PowerShell boundary, and maps controlled failures. A code-zero result must pass the strict Reporting parser. Parse failure completes as a controlled failure with no report; a valid typed value goes to the atomic Application completion handler. Raw stdout and stderr remain in memory only until parsing finishes.
 

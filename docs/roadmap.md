@@ -22,11 +22,12 @@ each production release must validate the capabilities it contains.
 
 ## Product boundary
 
-Windows Script Runner currently supports one reviewed, hash-pinned, local-only, parameterless,
-ReadOnly/DryRun automation package: `windows.local-host-inventory` version `1.0.0`. Step 4 above
-broadens that boundary to remote, read-only collection in four pull requests: server list, collection,
-patch report, then schedule and retention. Until collection merges, no remote target or credential
-capability exists.
+Windows Script Runner supports two reviewed, hash-pinned, ReadOnly/DryRun automation packages.
+`windows.local-host-inventory` version `1.0.0` reads the Worker's own host.
+`windows.remote-server-inventory` version `1.0.0` reads the servers in the server list. Both are off by
+default, and the remote one has not been validated in a domain yet. Step 4 above is delivered in four
+pull requests: server list, collection, patch report, then schedule and retention; the last two have
+not started. The application still holds no credential.
 
 Status meanings:
 

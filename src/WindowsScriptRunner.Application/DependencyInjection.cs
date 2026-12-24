@@ -35,6 +35,8 @@ public static class DependencyInjection
         services.AddTransient<CompleteLocalHostInventoryDryRunHandler>();
         services.AddTransient<GetLocalHostInventoryReportHandler>();
         services.AddTransient<ListLocalHostInventoryReportsHandler>();
+        services.AddTransient<CompleteServerCollectionHandler>();
+        services.AddTransient<FailServerCollectionHandler>();
         return services;
     }
 
@@ -50,6 +52,7 @@ public static class DependencyInjection
         services.AddTransient<AddServerHandler>();
         services.AddTransient<UpdateServerHandler>();
         services.AddTransient<ImportServersHandler>();
+        services.AddTransient<RequestServerCollectionHandler>();
         return services;
     }
 }

@@ -47,7 +47,7 @@ Executable signing, external credential retrieval, operating-system sandboxing, 
 - `WindowsPrincipalMapper` requires exactly one authenticated user SID from `PrimarySid`, then `Sid`, then trusted `WindowsIdentity.User`. Missing, ambiguous, malformed, control-character, and built-in-group user SIDs fail closed. Display names are never used for ownership, actor, approval, or group authority.
 - Canonical group SIDs come from valid authenticated GroupSid claims and the authenticated `WindowsIdentity.Groups` token collection. Invalid group values and the user SID are discarded. Configured role groups are normalized SIDs; duplicate, Everyone, Anonymous, and service-account groups are rejected, and non-test startup requires an administrator group.
 - Operator, ReportReader, Approver, and Administrator policies use those configured group SIDs only. Resource authorization additionally checks stable requester ownership and job state. Administrator capability does not grant cross-requester draft mutation.
-- The portal exposes no generic administration action. Administrators can maintain the server list under `/Administration/Servers`. It holds names, environments and owners only; no credential is stored and nothing connects to a listed server. Server names must be full DNS names, so an IP address, port, path or command cannot be stored as one. Every addition and change is audited with the old and new values.
+- The portal exposes no generic administration action. Administrators can maintain the server list under `/Administration/Servers`. It holds names, environments and owners only; no credential is stored. Only the Worker connects to a listed server, and only as [remote server collection](#remote-server-collection-security) describes. Server names must be full DNS names, so an IP address, port, path or command cannot be stored as one. Every addition and change is audited with the old and new values.
 - Inventory list, lookup, and detail views use a dedicated safe view model. They do not render raw stdout/stderr, arbitrary JSON, rejected input, worker identity, lease ID, fencing token, PowerShell execution ID, hash, execution working files, or secure references.
 - Approval/rejection POSTs use Razor Pages antiforgery validation, reload and reauthorize the resource, obtain the actor only from `ICurrentUser`, and apply POST-Redirect-GET on success. Caller-supplied requester, approver, role, risk, separation-of-duties, and fingerprint-calculation fields are ignored or cannot grant authority.
 - `ApprovalFingerprintService` binds versioned canonical trusted job/script/policy/target/parameter/execution evidence to a lowercase SHA-256 fingerprint. Decision handlers recompute and compare it in constant time; a stale or malformed browser echo fails before mutation.
@@ -90,20 +90,37 @@ See [Windows authentication](windows-authentication.md), [authorization matrix](
 
 ## Reviewed automation-package security
 
-- `WindowsScriptRunner.Automation` contains exactly one production `.ps1`: `windows.local-host-inventory` version `1.0.0`.
+- `WindowsScriptRunner.Automation` contains exactly two production `.ps1` files: `windows.local-host-inventory` and `windows.remote-server-inventory`, both version `1.0.0`. A test fails if another is added or a hash changes. The points below describe the local package; [remote server collection](#remote-server-collection-security) lists what differs for the other one.
 - The catalog compile-pins stable definition/version IDs, package name/version, ReadOnly risk, DryRun-only phase, relative path, SHA-256, minimum runtime, timeout, JSON format, and an empty parameter allowlist.
 - Enabled composition rejects a configured PowerShell minimum version lower than the package-pinned `7.4.0`; a stronger operator minimum remains permitted.
 - Configuration can only enable the known package, opt into registration, and choose the Phase 5 roots. It cannot redefine identity, path, hash, parameters, or script content.
 - Startup fails when an enabled artifact is absent, outside the trusted root, a reparse/path escape, or hash-mismatched. Trust is checked again immediately before process launch.
 - Bootstrap registration is disabled by default, transactional, auditable, and idempotent. It creates and publishes the exact immutable aggregate only when absent; any existing mismatch fails closed and is never overwritten.
-- SQL candidate discovery accepts exact `(JobWorkKind, ScriptVersionId)` routes. The production route set contains only the reviewed DryRun version; unknown packages and versions remain unclaimed.
+- SQL candidate discovery accepts exact `(JobWorkKind, ScriptVersionId)` routes. The production route set contains only the reviewed DryRun versions of the enabled packages; unknown packages and versions remain unclaimed.
 - Claimed descriptors contain only job/work/version and fenced lease metadata. The handler loads the job, script definition, version, and bindings in a fresh scope only after confirming current ownership.
 - The package defines no parameters. Defense-in-depth mapping rejects any definition or binding that is not compile-allowlisted, and rejects all sensitive and `SecureReference` definitions before boundary invocation.
 - The execution ID is deterministically derived from immutable `JobId`. The handler invokes only `IPowerShellExecutionBoundary`; process creation remains confined to PowerShell.
 - Success, nonzero exit, timeout, output overflow, trust failure, runtime/startup failure, and caller cancellation map to controlled lease-aware outcomes. Lease loss prevents stale terminal mutation, and uncertain persistence is left to expiration recovery.
-- The script performs only local, bounded inventory collection. It has no remoting, network, credential, installation, registry-write, or file-write behavior and does not enumerate software, users, environment variables, certificates, or network configuration.
+- The local script performs only local, bounded inventory collection. It has no remoting, network, credential, installation, registry-write, or file-write behavior and does not enumerate software, users, environment variables, certificates, or network configuration.
 - Raw stdout, stderr, inventory JSON, argument values, script contents, roots, hashes, executable paths, connection strings, and environment values are not written to application logs or audit properties.
 - This read-only operation is externally safe to retry under at-least-once coordination. The system does not claim exactly-once execution.
+
+## Remote server collection security
+
+`windows.remote-server-inventory` reads inventory from the servers in the server list. It is off by default. It
+is the only code that connects to another computer besides SQL Server. [ADR 0010](decisions/0010-remote-server-inventory-and-patch-reports.md)
+holds the design; real Kerberos, managed service account and JEA behavior has not been validated yet.
+
+- **No credential.** The Worker signs in as its own Windows service account. The application stores, reads, prompts for and passes on no password. The script allows Kerberos only, so it cannot fall back to NTLM, and it follows no redirection.
+- **Least privilege on the server.** The endpoint accepts one account and offers one read-only function without parameters. It has no language and no providers, runs as a temporary account in the local Users group, and is refused on domain controllers. The module must be signed by the certificate that the administrator names, unless a lab switch is set. Registration fails if any other account may connect.
+- **The Worker decides where it connects.** The name must be a full DNS name below a domain in the Worker's own protected configuration. This is checked on every job, so a changed database or portal cannot send the Worker elsewhere; such a job ends as `Blocked` before PowerShell starts. So does a job whose server was disabled after the request. Enabling the package without a domain stops the Worker at startup.
+- **One allowlisted argument.** The script receives only the server name. It comes from the job target, not from a script parameter, and appears in the process list. It is not secret.
+- **The answer is not trusted.** The answering server may be compromised. The script accepts at most 256 KiB and exactly one string, and prints it as plain text. It never passes the answer to PowerShell's formatter, which would run display code that the server selects. The parser then accepts at most 8 KiB of strict JSON with exactly the expected fields, no duplicates, bounded text, numbers and dates, and the name of the requested server. Anything else is reported as an invalid answer and is not stored.
+- **A Worker that is taken over** can read the same facts from the listed servers. It cannot run commands on them through the endpoint.
+- **Limits.** Each server has 60 seconds. A server cannot have two open collections: a request leaves out servers that are still being collected, and two requests at the same moment cannot both succeed. A new request cancels a job that no Worker took within 24 hours.
+- **Audit.** One event records each request with the environment and the number of servers. Each server's result is one event with the outcome and the reason. Collected values are not written to the audit log or application logs.
+- **Access.** Operators and administrators start a collection. Report readers, approvers and administrators see every run; others see only their own.
+- **Repeated work.** Reading a server twice is harmless, and a saved result cannot be saved again by the same lease.
 
 ## Typed report security
 

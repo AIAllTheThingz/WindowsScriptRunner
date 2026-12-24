@@ -11,6 +11,7 @@ The initial migration creates the `wsr` schema and uses `wsr.__EFMigrationsHisto
 - `WorkerNodes` with owned `WorkerCapabilities`
 - `CredentialReferences`
 - `Servers`, the managed server list, unique by lower-case full DNS name
+- `ServerCollections`, one row for each server in a collection run, keyed by its job; check constraints allow a complete result, a failure reason, or neither
 - append-only `AuditEvents` with `AuditEventProperties`
 
 Foreign keys preserve aggregate ownership and use explicit delete behavior. Script-to-version, version-to-child, job-to-child, worker-to-capability, and audit-to-property relationships cascade only within their aggregate. Jobs use a composite `(ScriptDefinitionId, ScriptVersionId)` foreign key to ensure the pinned version belongs to the pinned script. Job-to-script, job-to-version, and execution-to-worker relationships use `NO ACTION`, so historical jobs cannot disappear through cross-aggregate deletion.

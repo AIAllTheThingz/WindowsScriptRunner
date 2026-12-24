@@ -8,16 +8,18 @@ the first production-hardening seam:
 - `windows-service/Install-WindowsScriptRunnerWorker.ps1` installs or upgrades the Worker service,
   configures automatic restart actions, and locks down the publish folder;
 - `sql/Invoke-ReviewedMigration.ps1` takes and verifies a `COPY_ONLY` backup before applying an
-  idempotent, reviewed migration script through Windows-integrated `sqlcmd`; and
+  idempotent, reviewed migration script through Windows-integrated `sqlcmd`;
 - `powershell/Install-ReviewedAutomationArtifact.ps1` verifies the compile-pinned SHA-256 before
-  atomically installing the reviewed inventory artifact into a locked-down, dedicated folder.
+  atomically installing a reviewed inventory artifact into a locked-down, dedicated folder; and
+- `jea/Register-WsrInventoryEndpoint.ps1` registers the read-only inventory endpoint on a server that is
+  collected from, and `jea/Unregister-WsrInventoryEndpoint.ps1` removes it.
 
 Before using them, prepare each server with
 [`PSScripts/Install-ServerPrerequisites.ps1`](../PSScripts/Install-ServerPrerequisites.ps1), which
 installs what is missing for its role: domain controller, portal, IIS, SQL Server, command and control
 (the Worker), or general. It has not been run on a real server yet.
 
-All scripts in this folder that change something support `-WhatIf`, require an `ExpectedMachineGuid`, and report whether work was
+All scripts in this folder that change something support `-WhatIf`, require an `ExpectedMachineGuid` (the endpoint scripts, which run on many servers, check the domain instead), and report whether work was
 `Applied`, `WhatIf`, or `Declined`. IIS tooling requires native 64-bit Windows PowerShell 5.1 and
 preflights IIS modules and the ASP.NET Core 10 runtime. The scripts require absolute local paths, avoid accepting database
 passwords or application secrets, and do not enable application startup migrations. Production
@@ -46,3 +48,4 @@ See the component runbooks:
 - [Windows Service](windows-service/README.md)
 - [SQL Server](sql/README.md)
 - [PowerShell artifact](powershell/README.md)
+- [Inventory endpoint](jea/README.md)

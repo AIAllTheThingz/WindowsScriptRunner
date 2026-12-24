@@ -10,11 +10,12 @@ The solution includes:
 - SQL Server persistence, migrations, health checks, and transactional auditing;
 - a fenced, lease-backed Worker queue with SQL-authoritative coordination time;
 - an isolated PowerShell 7 child-process boundary;
-- one reviewed, hash-pinned production package, `windows.local-host-inventory` version `1.0.0`;
-- strict Local Host Inventory parsing with immutable typed report persistence; and
+- two reviewed, hash-pinned production packages, `windows.local-host-inventory` and `windows.remote-server-inventory`, both version `1.0.0`;
+- strict Local Host Inventory parsing with immutable typed report persistence;
+- a server list and read-only inventory collection from those servers, off by default and not yet validated in a domain; and
 - a Negotiate-protected Razor Pages portal with SID-based authorization, safe typed inventory views, and trusted approval/rejection workflow.
 
-The inventory package is ReadOnly, local-only, parameterless, and DryRun-only. Its successful result is validated against the exact schema and stored as one typed SQL report in the same transaction that completes the job, removes the lease, and records bounded audit metadata. Raw stdout, stderr, and arbitrary JSON are not persisted.
+The local inventory package is ReadOnly, local-only, parameterless, and DryRun-only. Its successful result is validated against the exact schema and stored as one typed SQL report in the same transaction that completes the job, removes the lease, and records bounded audit metadata. Raw stdout, stderr, and arbitrary JSON are not persisted.
 
 Phases 1–8 and the Phase 9 deployment-tooling foundation are implemented and merged into `main`. Representative-environment validation, backup/restore and rollback rehearsal, operational ownership, and production approval remain the current Phase 9 work. No production rollout is claimed.
 
@@ -76,6 +77,7 @@ See [development setup](docs/development-setup.md) for local configuration and s
 - `Persistence:ApplyMigrationsOnStartup` is `false`.
 - `Automation:LocalHostInventory:Enabled` is `false`.
 - `Automation:LocalHostInventory:RegisterOnStartup` is `false`.
+- `Automation:RemoteServerInventory:Enabled` is `false`; enabling it also needs `AllowedDomainSuffixes`.
 - Production Worker identity requires a stable non-empty `Worker:NodeId`.
 - The trusted script root and execution working root must be absolute, local, and non-overlapping.
 - Web authenticates with Windows Negotiate. Configure only approved Windows group SIDs through protected environment-specific configuration; `AdministratorGroupSids` must be non-empty outside tests.
@@ -84,8 +86,8 @@ Apply reviewed migrations before production startup. Startup migration is an exp
 
 ## Current limitations
 
-- Only `windows.local-host-inventory` version `1.0.0` is executable.
-- The package has no parameters, credentials, remoting, network access, or side effects.
+- Only the two reviewed inventory packages are executable, and neither has side effects or stored credentials.
+- The local package has no parameters, remoting, or network access. The remote package connects only to listed servers in the configured domains; see [inventory endpoint](deployment/jea/README.md).
 - Queue routing is constrained to the exact `(JobWorkKind, ScriptVersionId)` supported route.
 - Web exposes only authenticated, authorized Local Host Inventory list/lookup/detail views backed by a safe typed view model. It has no generic report endpoint or raw-output download.
 - Windows Negotiate, stable SID identity mapping, authorization, trusted approval fingerprints, and approval/rejection workflow are implemented; IIS/Kerberos/SPN/HTTPS deployment validation is not.
