@@ -20,7 +20,7 @@ The local inventory package is ReadOnly, local-only, parameterless, and DryRun-o
 
 The remote package is also ReadOnly and DryRun-only. It takes one argument, the server name, and signs in with Kerberos as the Worker's service account. Each server is its own job, and its typed result or failure reason is stored in the transaction that ends that job.
 
-Phases 1–8, the Phase 9 deployment tooling, the server list, collection, the patch report and the prerequisites script are merged into `main`. Collection [passed in a test domain](docs/validation-report.md#server-collection-in-a-test-domain) and stays off until a pilot of about 10 servers. The nightly schedule and data retention are in review; see the [roadmap](docs/roadmap.md). Representative-environment validation, backup/restore and rollback rehearsal, operational ownership, and production approval remain open Phase 9 work. No production rollout is claimed.
+Phases 1–8, the Phase 9 deployment tooling, the server list, collection, the patch report, the nightly schedule with data retention, and the prerequisites script are merged into `main`. Collection [passed in a test domain](docs/validation-report.md#server-collection-in-a-test-domain) and stays off until a pilot of about 10 servers. The nightly schedule and data retention also stay off until then and have not run with real servers yet; see the [roadmap](docs/roadmap.md). Representative-environment validation, backup/restore and rollback rehearsal, operational ownership, and production approval remain open Phase 9 work. No production rollout is claimed.
 
 ## Solution structure
 
