@@ -21,13 +21,13 @@ installs what is missing for its role: domain controller, portal, IIS, SQL Serve
 [deployment runbook](../docs/phase-9-deployment.md#prepare-the-servers) lists what each role installs.
 
 All scripts in this folder that change something support `-WhatIf` and report what happened. The four
-installers require an `ExpectedMachineGuid` and report `Applied`, `WhatIf`, or `Declined`. The endpoint scripts
-run on many servers, so registration checks the domain instead; they report `Registered`, `Unchanged`,
-`Removed`, `NotRegistered`, `WhatIf`, or `Declined`. IIS and endpoint tooling requires native 64-bit Windows
-PowerShell 5.1. The IIS installer checks for the IIS modules and the ASP.NET Core 10 runtime first. The scripts
-require absolute local paths, accept no database passwords or application secrets, and do not enable
-application startup migrations. Production operators must supply the service identity, certificate, protected
-configuration, backup location, and maintenance-window approval from the target environment.
+installers require an `ExpectedMachineGuid` and report `Applied`, `WhatIf`, or `Declined`. Removing the endpoint
+requires it too; registering runs on many servers and checks the domain instead. The endpoint scripts report
+`Registered`, `Unchanged`, `Removed`, `NotRegistered`, `WhatIf`, or `Declined`. IIS and endpoint tooling
+requires native 64-bit Windows PowerShell 5.1. The IIS installer checks for the IIS modules and the ASP.NET
+Core 10 runtime first. The scripts require absolute local paths, accept no database passwords or application
+secrets, and do not enable application startup migrations. Production operators must supply the service
+identity, certificate, protected configuration, backup location, and maintenance-window approval from the target environment.
 
 The scripts are deployment building blocks, not evidence of a completed production rollout. A
 representative Windows Server/IIS host, SQL Server backup and restore rehearsal, certificate and

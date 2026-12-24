@@ -78,4 +78,11 @@ Describe 'Inventory endpoint' {
         { & $register -CollectorAccount 'CONTOSO\worker$' -ExpectedDomain 'other.invalid' -AllowUnsignedModule -WhatIf } |
             Should -Throw '*not in the domain other.invalid*'
     }
+
+    It 'refuses to remove the endpoint from another server' {
+        $unregister = Join-Path $jeaRoot 'Unregister-WsrInventoryEndpoint.ps1'
+
+        { & $unregister -ExpectedMachineGuid ([Guid]::NewGuid()) -WhatIf } |
+            Should -Throw '*does not match this computer*'
+    }
 }

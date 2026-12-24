@@ -45,8 +45,10 @@ run from it as an administrator. Then run, in an elevated 64-bit Windows PowerSh
 Both scripts support `-WhatIf`, ask before they change anything, and can be run again safely. A change
 restarts the Windows Remote Management service, which ends open remote sessions on that server.
 
+Unregistering also requires the `MachineGuid` that you recorded for that server, and stops on any other server:
+
 ```powershell
-.\jea\Unregister-WsrInventoryEndpoint.ps1
+.\jea\Unregister-WsrInventoryEndpoint.ps1 -ExpectedMachineGuid <guid>
 ```
 
 ## Turn on collection

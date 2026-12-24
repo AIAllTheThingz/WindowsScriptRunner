@@ -31,8 +31,9 @@ Two problems were found and fixed:
   "Access denied or endpoint not registered".
 
 Not run: a signed module (the lab used `-AllowUnsignedModule`), Windows Server versions other than 2022, a server that
-waits for a restart, 16 or more collections at once, a restart of the Worker host, and the portal under IIS and
-HTTPS. The portal ran temporarily on the Worker host, without a certificate, and was removed.
+waits for a restart, 16 or more collections at once, a restart of the Worker host, the portal under IIS and
+HTTPS, and the `ExpectedMachineGuid` check that the unregister script got after this run. The portal
+ran temporarily on the Worker host, without a certificate, and was removed.
 
 ## Server collection and documentation review
 

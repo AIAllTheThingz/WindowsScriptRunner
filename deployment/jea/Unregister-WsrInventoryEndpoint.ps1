@@ -3,9 +3,14 @@
 Removes the Windows Script Runner inventory endpoint and its module from this server.
 .DESCRIPTION
 Restarts the Windows Remote Management service and ends its open sessions. Running it again changes nothing.
+.EXAMPLE
+.\Unregister-WsrInventoryEndpoint.ps1 -ExpectedMachineGuid <guid>
 #>
 [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
-param()
+param(
+    [Parameter(Mandatory)]
+    [string]$ExpectedMachineGuid
+)
 
 Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot '..\common\DeploymentAssertions.ps1')
@@ -15,6 +20,7 @@ $destination = Join-Path $env:ProgramFiles "WindowsPowerShell\Modules\$endpointN
 
 Assert-WindowsDeploymentHost
 Assert-NativeWindowsPowerShell51
+Assert-DeploymentTargetMachine $ExpectedMachineGuid
 Assert-DeploymentAdministrator
 
 $registered = Test-Path -LiteralPath "WSMan:\localhost\Plugin\$endpointName"

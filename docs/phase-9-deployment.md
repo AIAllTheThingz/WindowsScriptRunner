@@ -92,7 +92,8 @@ or other secrets into the repository or publish directory.
 4. Perform prerequisite discovery, run every mutating script with `-WhatIf`, and confirm backup
    restore viability and the approved recovery target before changing the database. Supply the
    privately recorded `ExpectedMachineGuid` to every mutating script that runs on the Web, Worker, or SQL
-   host. The endpoint scripts run on many servers and check `-ExpectedDomain` instead.
+   host, and to the script that removes the inventory endpoint. Registering the endpoint runs on many servers and
+   checks `-ExpectedDomain` instead.
 5. Back up SQL Server and apply the reviewed script with
    [`Invoke-ReviewedMigration.ps1`](../deployment/sql/Invoke-ReviewedMigration.ps1).
 6. Record the verified backup, migration state, and readiness result before continuing.
