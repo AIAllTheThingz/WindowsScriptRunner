@@ -509,7 +509,7 @@ public sealed class ServerCollectionTests
             return await ActivatorUtilities.CreateInstance<RequestNightlyServerCollectionHandler>(
                 scope.ServiceProvider,
                 new FixedClock(new DateTimeOffset(2026, 12, 24, 9, 0, 0, TimeSpan.Zero).AddDays(daysLater)))
-                .HandleAsync(new TimeOnly(8, 0), CancellationToken.None);
+                .HandleAsync(new TimeOnly(8, 0), TimeZoneInfo.Utc, CancellationToken.None);
         }
 
         public async Task<int> DeleteOldAsync(int retentionDays)

@@ -38,6 +38,8 @@ builder.Services.AddSingleton(_ =>
         ? new LocalHostInventoryRequestTarget(new WorkerNodeId(workerNodeId))
         : new LocalHostInventoryRequestTarget(null);
 });
+builder.Services.AddSingleton(
+    TimeZoneInfo.FindSystemTimeZoneById(builder.Configuration["TimeZone"] ?? string.Empty));
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddScoped<ICurrentUser, HttpContextCurrentUser>();
 builder.Services.AddSingleton<IAuthenticatedPrincipalMapper, WindowsPrincipalMapper>();

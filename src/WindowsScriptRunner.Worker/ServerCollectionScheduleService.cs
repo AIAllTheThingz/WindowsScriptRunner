@@ -14,6 +14,7 @@ public sealed class ServerCollectionScheduleService(
     IServiceScopeFactory scopeFactory,
     IWorkerDelay delay,
     IOptions<RemoteServerInventoryPackageOptions> options,
+    TimeZoneInfo timeZone,
     ILogger<ServerCollectionScheduleService> logger) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
@@ -21,21 +22,22 @@ public sealed class ServerCollectionScheduleService(
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var configured = options.Value;
-        if (!configured.Enabled || (configured.NightlyRunUtc is null && configured.RetentionDays == 0))
+        if (!configured.Enabled || (configured.NightlyRunTime is null && configured.RetentionDays == 0))
         {
             return;
         }
 
         logger.LogInformation(
-            "Server collection schedule started. Nightly run (UTC): {NightlyRunUtc}; retention in days: {RetentionDays}.",
-            configured.NightlyRunUtc,
+            "Server collection schedule started. Nightly run: {NightlyRunTime} ({TimeZone}); retention in days: {RetentionDays}.",
+            configured.NightlyRunTime,
+            timeZone.Id,
             configured.RetentionDays);
         while (!stoppingToken.IsCancellationRequested)
         {
             await delay.DelayAsync(Interval, stoppingToken);
-            if (configured.NightlyRunUtc is { } startUtc)
+            if (configured.NightlyRunTime is { } start)
             {
-                await AttemptAsync(services => StartNightlyRunAsync(services, startUtc, stoppingToken), stoppingToken);
+                await AttemptAsync(services => StartNightlyRunAsync(services, start, stoppingToken), stoppingToken);
             }
 
             if (configured.RetentionDays > 0)
@@ -49,14 +51,14 @@ public sealed class ServerCollectionScheduleService(
 
     private async Task StartNightlyRunAsync(
         IServiceProvider services,
-        TimeOnly startUtc,
+        TimeOnly start,
         CancellationToken cancellationToken)
     {
         try
         {
             var run = await services
                 .GetRequiredService<RequestNightlyServerCollectionHandler>()
-                .HandleAsync(startUtc, cancellationToken);
+                .HandleAsync(start, timeZone, cancellationToken);
             if (run is not null)
             {
                 logger.LogInformation(

@@ -15,9 +15,13 @@ public sealed class RequestNightlyServerCollectionHandler(
     public static readonly TimeSpan LatestStart = TimeSpan.FromHours(4);
 
     /// <summary>Returns null when no run is due, or when this night already has one.</summary>
-    public async Task<RequestServerCollectionResult?> HandleAsync(TimeOnly startUtc, CancellationToken cancellationToken)
+    public async Task<RequestServerCollectionResult?> HandleAsync(
+        TimeOnly start,
+        TimeZoneInfo timeZone,
+        CancellationToken cancellationToken)
     {
-        if (FindDueNight(startUtc, await coordinationClock.GetUtcNowAsync(cancellationToken)) is not { } night)
+        var now = await coordinationClock.GetUtcNowAsync(cancellationToken);
+        if (FindDueNight(start, timeZone, now) is not { } night)
         {
             return null;
         }
@@ -29,16 +33,24 @@ public sealed class RequestNightlyServerCollectionHandler(
             : await requestHandler.HandleAsync(new RequestServerCollectionCommand(null, runId), cancellationToken);
     }
 
-    /// <summary>The date on which the latest start time passed, or null when that was too long ago.</summary>
-    public static DateOnly? FindDueNight(TimeOnly startUtc, DateTimeOffset now)
+    /// <summary>The local date on which the latest start time passed, or null when that was too long ago.</summary>
+    public static DateOnly? FindDueNight(TimeOnly start, TimeZoneInfo timeZone, DateTimeOffset now)
     {
-        var night = DateOnly.FromDateTime(now.UtcDateTime);
-        if (night.ToDateTime(startUtc) > now.UtcDateTime)
+        var night = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, timeZone).DateTime);
+        if (StartOf(night) > now)
         {
             night = night.AddDays(-1);
         }
 
-        return now.UtcDateTime - night.ToDateTime(startUtc) <= LatestStart ? night : null;
+        return now - StartOf(night) <= LatestStart ? night : null;
+
+        // GetUtcOffset answers with standard time for a local time that the clock change skips or repeats, so every
+        // night has exactly one start: a skipped 02:00 becomes 03:00, and a repeated 01:30 means the second one.
+        DateTimeOffset StartOf(DateOnly date)
+        {
+            var local = date.ToDateTime(start);
+            return new DateTimeOffset(local, timeZone.GetUtcOffset(local));
+        }
     }
 
     /// <summary>The same identifier on every Worker, which starts with the date: 20261224-0000-4000-8000-000000000000.</summary>

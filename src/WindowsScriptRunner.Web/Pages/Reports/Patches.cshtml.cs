@@ -10,7 +10,7 @@ using WindowsScriptRunner.Web.Security;
 namespace WindowsScriptRunner.Web.Pages.Reports;
 
 [Authorize(Policy = AuthorizationPolicies.ReportReader)]
-public sealed class PatchesModel(GetPatchReportHandler reportHandler) : PageModel
+public sealed class PatchesModel(GetPatchReportHandler reportHandler, TimeZoneInfo timeZone) : PageModel
 {
     private const int PageSize = 50;
 
@@ -61,13 +61,13 @@ public sealed class PatchesModel(GetPatchReportHandler reportHandler) : PageMode
         }
 
         // Excel reads a CSV file as UTF-8 only when it starts with the byte order mark.
-        var csv = PatchReport.ToCsv(await FindAsync(cancellationToken));
+        var csv = PatchReport.ToCsv(await FindAsync(cancellationToken), timeZone);
         return File([.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(csv)], "text/csv", "patch-report.csv");
     }
 
     private async Task<PatchReportItem[]> FindAsync(CancellationToken cancellationToken)
     {
-        var report = await reportHandler.HandleAsync(cancellationToken);
+        var report = await reportHandler.HandleAsync(timeZone, cancellationToken);
         Environments = Distinct(report.Select(item => item.Server.Environment));
         Owners = Distinct(report.Select(item => item.Server.Owner));
         var selected = report

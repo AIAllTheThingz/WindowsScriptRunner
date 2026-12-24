@@ -28,7 +28,7 @@ Server list, collection, and patch report:
 - `RequestServerCollectionCommand` contains an optional environment name and an optional run ID. A second request with the same run ID is a conflict. Its handler queues one ReadOnly DryRun job for each enabled server under one run ID, in one transaction. It skips servers whose last collection is still open and returns how many. It cancels a job that no Worker took within 24 hours.
 - `CompleteServerCollectionCommand` validates the fenced DryRun lease, stores the validated inventory of one server, completes the job, removes the lease, and audits, all in one commit. A repeat by the same lease changes nothing.
 - `FailServerCollectionCommand` ends the job of one server with an outcome and a reason in one commit.
-- `RequestNightlyServerCollectionHandler` requests the run of the current night, at most once for each UTC date. `DeleteOldServerCollectionsHandler` deletes one batch of old collections with their jobs and audits the counts, in one commit.
+- `RequestNightlyServerCollectionHandler` requests the run of the current night, at most once for each local date. `DeleteOldServerCollectionsHandler` deletes one batch of old collections with their jobs and audits the counts, in one commit.
 - `AddPatchBaselineCommand` and `UpdatePatchBaselineCommand` save the lowest acceptable revision and its release date for one Windows build, with an audit event. An update fails when the baseline changed since it was read.
 - `GetPatchReportHandler` compares the last successful answer of every enabled server with the baselines, using the database time.
 

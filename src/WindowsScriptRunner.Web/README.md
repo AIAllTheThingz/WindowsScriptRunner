@@ -25,6 +25,9 @@ Protected portal pages include:
 - `/Reports/Patches` under the ReportReader policy, with filters and a CSV download; and
 - `/Approvals` and `/Approvals/Review/{jobId:guid}` for authorized antiforgery-protected approval/rejection review.
 
+Stored times are UTC. Pages and the CSV download show them in the `TimeZone` setting, a Windows time zone ID that is
+`Central Standard Time` by default. Web does not start when Windows does not know the ID.
+
 `/Scripts`, `/Audit` and `/Privacy` are authenticated placeholder pages without data and are not in the navigation.
 
 Job submission and approval POSTs delegate to Application. The authenticated actor comes from

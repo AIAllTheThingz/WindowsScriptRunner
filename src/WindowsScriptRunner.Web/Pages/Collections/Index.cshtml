@@ -21,7 +21,7 @@ else
         <table class="table">
             <thead>
                 <tr>
-                    <th scope="col">Requested (UTC)</th>
+                    <th scope="col">Requested (@LocalZone.Describe())</th>
                     <th scope="col">Requester</th>
                     <th scope="col">Servers</th>
                     <th scope="col">Collected</th>
@@ -33,7 +33,7 @@ else
             @foreach (var run in Model.Runs)
             {
                 <tr>
-                    <td><a asp-page="/Collections/Details" asp-route-runId="@run.RunId">@PortalOverview.FormatUtc(run.RequestedUtc)</a></td>
+                    <td><a asp-page="/Collections/Details" asp-route-runId="@run.RunId">@LocalZone.FormatOrNever(run.RequestedUtc)</a></td>
                     <td>@run.RequestedBy</td>
                     <td>@run.Servers</td>
                     <td>@run.Succeeded</td>

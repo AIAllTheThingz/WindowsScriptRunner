@@ -5,7 +5,7 @@
 }
 
 <h1>Server collection</h1>
-<p>Requested @PortalOverview.FormatUtc(Model.Run.RequestedUtc) UTC by @Model.Run.RequestedBy.</p>
+<p>Requested @LocalZone.Format(Model.Run.RequestedUtc) (@LocalZone.Describe()) by @Model.Run.RequestedBy.</p>
 <p>
     @Model.Run.Servers servers: @Model.Run.Succeeded collected,
     @(Model.Run.Finished - Model.Run.Succeeded) failed,
@@ -29,9 +29,9 @@
                 <th scope="col">Windows</th>
                 <th scope="col">Build</th>
                 <th scope="col">Last update</th>
-                <th scope="col">Last start (UTC)</th>
+                <th scope="col">Last start (@LocalZone.Describe())</th>
                 <th scope="col">Restart pending</th>
-                <th scope="col">Collected (UTC)</th>
+                <th scope="col">Collected (@LocalZone.Describe())</th>
             </tr>
         </thead>
         <tbody>
@@ -49,9 +49,9 @@
                     <td>@item.OsName (@item.OsEdition)</td>
                     <td>@item.Build.@item.Revision</td>
                     <td>@(item.LastUpdateDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "Unknown")</td>
-                    <td>@PortalOverview.FormatUtc(item.LastStartUtc)</td>
+                    <td>@LocalZone.FormatOrNever(item.LastStartUtc)</td>
                     <td>@(item.RestartPending == true ? "Yes" : "No")</td>
-                    <td>@PortalOverview.FormatUtc(item.CollectedUtc)</td>
+                    <td>@LocalZone.FormatOrNever(item.CollectedUtc)</td>
                 }
             </tr>
         }

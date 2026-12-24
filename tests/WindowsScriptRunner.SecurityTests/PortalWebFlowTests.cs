@@ -518,6 +518,44 @@ public sealed class PortalWebFlowTests
         }
     }
 
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/Jobs")]
+    [InlineData("/Jobs/Details/{0}")]
+    [InlineData("/Approvals/Review/{0}")]
+    [InlineData("/Workers")]
+    [InlineData("/Reports/LocalHostInventory")]
+    [InlineData("/Reports/Patches")]
+    [InlineData("/Administration/Servers")]
+    [InlineData("/Administration/PatchBaselines")]
+    public async Task PagesShowTimesInTheConfiguredTimeZone(string path)
+    {
+        using var factory = new PortalWebApplicationFactory();
+        using var client = factory.CreateClient();
+        var now = new DateTimeOffset(2026, 8, 1, 13, 0, 0, TimeSpan.Zero);
+        factory.State.Baselines.Add(new PatchBaseline(20348, 5700, new DateOnly(2026, 7, 14), now));
+        factory.State.PatchStates.Add(
+            new("web01.contoso.com", "Production", "Web team", now, "Windows", 20348, 5700, false));
+        factory.State.Servers.Add(new ManagedServer(
+            ManagedServerId.New(), new ServerName("web01.contoso.com"), "Production", "Web team", true, now));
+
+        var response = await SendAsAsync(
+            client,
+            HttpMethod.Get,
+            string.Format(CultureInfo.InvariantCulture, path, factory.State.Job.Id),
+            OtherUserSid,
+            AdministratorGroupSid);
+        var markup = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("(Central Time)", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("UTC", markup, StringComparison.Ordinal);
+        if (path.StartsWith("/Administration", StringComparison.Ordinal) || path == "/Reports/Patches")
+        {
+            Assert.Contains("<td>2026-08-01 08:00:00</td>", markup, StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public async Task PatchReportShowsTotalsFiltersPagesAndDownloads()
     {
@@ -574,6 +612,8 @@ public sealed class PortalWebFlowTests
         Assert.Equal("patch-report.csv", download.Content.Headers.ContentDisposition!.FileName);
         Assert.Equal([0xEF, 0xBB, 0xBF], bytes[..3]);
         Assert.Equal(61, lines.Length);
+        Assert.EndsWith(",\"Collected (Central Time)\"", lines[0], StringComparison.Ordinal);
+        Assert.EndsWith(",\"2026-08-01 08:00:00\"", lines[1], StringComparison.Ordinal);
         Assert.StartsWith("\"many01.contoso.com\",\"Lab\",\"'=1+1\",\"Current\"", lines[1], StringComparison.Ordinal);
     }
 
@@ -827,11 +867,11 @@ public sealed class PortalWebFlowTests
         Assert.Contains(nameof(JobWorkKind.DryRun), markup, StringComparison.Ordinal);
         Assert.Contains(nameof(JobDryRunEvidenceSource.LeasedWorker), markup, StringComparison.Ordinal);
         Assert.Contains(
-            evidence.ExecutionWindowOpenedUtc.UtcDateTime.ToString("u"),
+            evidence.ExecutionWindowOpenedUtc.ToOffset(TimeSpan.FromHours(-5)).ToString("yyyy-MM-dd HH:mm:ss"),
             markup,
             StringComparison.Ordinal);
         Assert.Contains(
-            evidence.CompletedUtc.UtcDateTime.ToString("u"),
+            evidence.CompletedUtc.ToOffset(TimeSpan.FromHours(-5)).ToString("yyyy-MM-dd HH:mm:ss"),
             markup,
             StringComparison.Ordinal);
         Assert.DoesNotContain(evidence.WorkerNodeId!.Value.ToString(), markup, StringComparison.Ordinal);

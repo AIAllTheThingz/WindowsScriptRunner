@@ -14,9 +14,10 @@ public sealed class RemoteServerInventoryPackageOptions
     public IList<string> AllowedDomainSuffixes { get; } = [];
 
     /// <summary>
-    /// When the nightly run for every enabled server starts, in UTC, such as 08:00. Empty means no nightly run.
+    /// When the nightly run for every enabled server starts, in the Worker's TimeZone setting, such as 02:00. Empty
+    /// means no nightly run.
     /// </summary>
-    public TimeOnly? NightlyRunUtc { get; set; }
+    public TimeOnly? NightlyRunTime { get; set; }
 
     /// <summary>How many days finished collections stay in the database. 0 keeps them all.</summary>
     public int RetentionDays { get; set; }
