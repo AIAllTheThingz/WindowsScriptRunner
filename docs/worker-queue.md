@@ -101,4 +101,4 @@ Safe structured logs contain worker/job/lease IDs, work kind, fencing token, exp
 - `worker.heartbeat.success`, `worker.heartbeat.failure`; and
 - gauges `worker.active_dispatches` and `worker.available_slots`.
 
-Testable runtime state exposes Registered, heartbeat health, queue health, last successful poll, and active dispatch count. No Worker HTTP endpoint or telemetry exporter is added.
+Testable runtime state exposes Registered, heartbeat health, queue health, last successful poll, and active dispatch count. No Worker HTTP endpoint or telemetry exporter is added. An installed service writes its warnings and errors to the [Windows Application log](../deployment/windows-service/README.md#event-log).

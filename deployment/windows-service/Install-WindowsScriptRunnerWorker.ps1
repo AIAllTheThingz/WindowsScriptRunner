@@ -66,6 +66,16 @@ $verified = $false
 $verification = $null
 
 if ($PSCmdlet.ShouldProcess($ServiceName, "$serviceAction Windows Service using $workerExecutable")) {
+    # The Worker logs under its application name, whatever ServiceName is, and may not register it itself.
+    $eventSource = 'WindowsScriptRunner.Worker'
+    $eventLog = [Diagnostics.EventLog]::LogNameFromSourceName($eventSource, '.')
+    if (-not $eventLog) {
+        [Diagnostics.EventLog]::CreateEventSource($eventSource, 'Application')
+    }
+    elseif ($eventLog -ne 'Application') {
+        throw "Event source '$eventSource' is registered in the '$eventLog' log, not in Application. Remove it there, restart the computer, and run this script again."
+    }
+
     if ($null -ne $existingService -and $existingService.State -eq 'Running') {
         Stop-Service -Name $ServiceName -Force
     }

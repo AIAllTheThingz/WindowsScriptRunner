@@ -4,6 +4,23 @@ The newest entries come first, followed by the history by phase. Each entry desc
 date and is not updated later. Undated entries are from 2026-07-28. Unless otherwise noted, commands ran from
 the repository root.
 
+## Worker event log
+
+Validation date: 2026-12-24, America/Chicago. Source: `main` at `dc2ca05` plus the uncommitted event source change, on
+Windows 11 build `10.0.26200` with SDK `10.0.302`, in a session without elevation. Windows CI has not run on this change yet.
+
+- The gap was confirmed in the .NET 10 source: `WindowsEventLog` turns itself off after the `SecurityException` that an
+  account without administrator rights gets for an unregistered source. A read-only lookup of the source from such an account
+  gave that exception.
+- `dotnet build --configuration Release --no-incremental`: 0 warnings, 0 errors. `dotnet format --verify-no-changes`: exit 0.
+- .NET tests: 738 passed, 0 failed, 0 skipped (522 unit, 134 security, 79 Worker, 3 integration). The PowerShell and SQL Server
+  tests were not run, because no .NET code changed.
+- Deployment tests with Pester 5.8.0 in Windows PowerShell 5.1: 84 passed, 0 failed, 14 skipped. The skipped tests need
+  elevation or a disposable CI machine.
+
+Not run: registering the source, and an entry from an installed service in the Application log. The Worker service test checks both,
+but only in CI. A gMSA service and Windows Server 2022 are not covered by it.
+
 ## Nightly schedule and data retention
 
 Validation date: 2026-12-24, America/Chicago. Source: `main` at `4add1f6` plus the uncommitted schedule and retention change,
