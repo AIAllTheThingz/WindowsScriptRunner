@@ -57,6 +57,31 @@ public sealed class SqlServerCollectionRepository(
         CancellationToken cancellationToken) =>
         (await LoadAsync(jobId, cancellationToken)).Failure = failure.ToString();
 
+    public async Task<int> DeleteFinishedBeforeAsync(
+        DateTimeOffset finishedBeforeUtc,
+        int maximumCount,
+        CancellationToken cancellationToken)
+    {
+        var expired = await SqlExceptionTranslator.ExecuteAsync(
+            () => dbContext.ServerCollections
+                .Include(item => item.Job)
+                .Where(item =>
+                    SqlPortalOverviewReader.FinishedStatuses.Contains(item.Job.Status) &&
+                    item.Job.UpdatedUtc < finishedBeforeUtc)
+                .Where(item => !dbContext.Servers.Any(server => server.LastCollectionJobId == item.JobId))
+                // The patch report reads the newest successful collection, however old it is.
+                .Where(item => item.CollectedUtc == null || dbContext.ServerCollections.Any(newer =>
+                    newer.ServerId == item.ServerId && newer.CollectedUtc > item.CollectedUtc))
+                .OrderBy(item => item.Job.UpdatedUtc)
+                .Take(maximumCount)
+                .ToListAsync(cancellationToken),
+            logger);
+        // SQL Server removes the targets, attempts and leases together with each job.
+        dbContext.ServerCollections.RemoveRange(expired);
+        dbContext.Jobs.RemoveRange(expired.Select(item => item.Job));
+        return expired.Count;
+    }
+
     private async Task<ServerCollectionEntity> LoadAsync(JobId jobId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(jobId);

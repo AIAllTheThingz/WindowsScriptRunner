@@ -155,6 +155,14 @@ public interface IServerCollectionRepository
         JobId jobId,
         ServerCollectionFailure failure,
         CancellationToken cancellationToken);
+    /// <summary>
+    /// Deletes the oldest collections, with their jobs, that finished before the given time, and returns how many. The
+    /// latest successful collection and the latest attempt of each server always stay.
+    /// </summary>
+    Task<int> DeleteFinishedBeforeAsync(
+        DateTimeOffset finishedBeforeUtc,
+        int maximumCount,
+        CancellationToken cancellationToken);
 }
 
 public interface ICredentialReferenceRepository

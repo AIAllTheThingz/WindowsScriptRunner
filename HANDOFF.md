@@ -1,14 +1,14 @@
 # Windows Script Runner handoff
 
-**24 December 2026 · main at [b268346](https://github.com/AIAllTheThingz/WindowsScriptRunner/commit/b268346), plus open [PR #29](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/29)**
+**24 December 2026 · main at [4add1f6](https://github.com/AIAllTheThingz/WindowsScriptRunner/commit/4add1f6), plus the nightly schedule change in review**
 
-**Direction:** grow this into a tool for the team and about 800 servers, with a server inventory, remote targets and patch-level reports. Work proceeds in four steps. The first three are complete: the test environment, hardened installers and the portal pages. Step 4 is remote inventory and patch reporting. Its server list and collection are merged, the patch report is in PR #29, and the schedule has not started. The [roadmap](docs/roadmap.md#direction) tracks them.
+**Direction:** grow this into a tool for the team and about 800 servers, with a server inventory, remote targets and patch-level reports. Work proceeds in four steps. The first three are complete: the test environment, hardened installers and the portal pages. Step 4 is remote inventory and patch reporting. Its server list, collection and patch report are merged. The last part, the nightly schedule and data retention, is built and in review. The [roadmap](docs/roadmap.md#direction) tracks them.
 
-**Next development action:** review and merge PR #29, then add the nightly schedule and data retention. Collection [passed in the test domain](docs/validation-report.md#server-collection-in-a-test-domain) on 24 December 2026 with real Kerberos, a managed service account and the endpoint.
+**Next development action:** review and merge the nightly schedule and data retention, then prepare the pilot of about 10 servers. Collection [passed in the test domain](docs/validation-report.md#server-collection-in-a-test-domain) on 24 December 2026 with real Kerberos, a managed service account and the endpoint.
 
 **Production is still blocked at Phase 9B.** Development continues in parallel. The next production action is for the release owner to open a protected change record, identify the representative Windows Server/IIS and SQL Server environment, and secure named owners and a maintenance window. Production approval, pilot and release are outstanding.
 
-Use the [roadmap](docs/roadmap.md) for scope and sequencing and the [deployment runbook](docs/phase-9-deployment.md) for the acceptance record and exact procedures. Update the roadmap when scope or milestone status changes. This handoff records the state at the commit above and PR #29.
+Use the [roadmap](docs/roadmap.md) for scope and sequencing and the [deployment runbook](docs/phase-9-deployment.md) for the acceptance record and exact procedures. Update the roadmap when scope or milestone status changes. This handoff records the state at the commit above and the change in review.
 
 ## What ships together
 
@@ -19,7 +19,7 @@ Two packages are executable. Both are hash-pinned, ReadOnly, DryRun-only and off
 - **windows.local-host-inventory 1.0.0** reads the approved Worker's own host and has no parameters.
 - **windows.remote-server-inventory 1.0.0** reads one listed server through a restricted endpoint. It signs in with Kerberos as the Worker's service account, and the Worker connects only to domains in its own configuration.
 
-Keep startup migrations, inventory enablement and startup registration disabled by default. The portal has a dashboard, job list, Workers page, server list with CSV import, collection requests and results, patch baselines and a patch report with a CSV download, a fixed local inventory request, and authorized typed report views. It accepts no commands or scripts and offers no raw-output downloads. Neither package supports Execute, so nothing reaches the approval queue yet.
+Keep startup migrations, inventory enablement, startup registration, the nightly run and data retention disabled by default. The portal has a dashboard, job list, Workers page, server list with CSV import, collection requests and results, patch baselines and a patch report with a CSV download, a fixed local inventory request, and authorized typed report views. It accepts no commands or scripts and offers no raw-output downloads. Neither package supports Execute, so nothing reaches the approval queue yet.
 
 ## Completed work
 
@@ -44,11 +44,12 @@ The [merged pull requests](https://github.com/AIAllTheThingz/WindowsScriptRunner
 | Step 4 · #24–25 | Accepted design for remote inventory (ADR 0010), then the server list with CSV import and audit. |
 | Server preparation · #26–27 | `Install-ServerPrerequisites.ps1` for six server roles, including SQL Server setup from a remote session. |
 | Step 4 · #28 | Server collection: endpoint scripts, second package, strict parser, Collections pages, migration `AddServerCollections`, and a migration-script fix for `QUOTED_IDENTIFIER`. |
-| Step 4 · #29, open | Patch report: baselines with audit, report page with filters and CSV download, and migration `AddPatchBaselines`. |
+| Step 4 · #29 | Patch report: baselines with audit, report page with filters and CSV download, and migration `AddPatchBaselines`. |
+| Step 4 · in review | Nightly run of all enabled servers, once per night however many Workers there are, and deletion of old collections. No migration. |
 
 ## Validation at this baseline
 
-[Windows CI for b268346](https://github.com/AIAllTheThingz/WindowsScriptRunner/actions/runs/51596641902) passed restore, format verification, Release build and **867 .NET tests with zero failures or skips** on Windows Server 2025 with SQL LocalDB: 483 unit, 127 security, 118 PowerShell, 72 SQL Server, 64 Worker and 3 integration. It also passed 29 setup and 95 deployment Pester tests. [CodeQL](https://github.com/AIAllTheThingz/WindowsScriptRunner/actions/runs/51596641501) passed. The patch report has only local results so far; see the [validation report](docs/validation-report.md#patch-report).
+[Windows CI for 4add1f6](https://github.com/AIAllTheThingz/WindowsScriptRunner/actions/runs/51607162758) passed restore, format verification, Release build and **903 .NET tests with zero failures or skips** on Windows Server 2025 with SQL LocalDB: 510 unit, 134 security, 118 PowerShell, 74 SQL Server, 64 Worker and 3 integration. It also passed 29 setup and 95 deployment Pester tests. [CodeQL](https://github.com/AIAllTheThingz/WindowsScriptRunner/actions/runs/51607162015) passed. The nightly schedule and data retention have only local results so far; see the [validation report](docs/validation-report.md#nightly-schedule-and-data-retention).
 
 On Windows Server 2022 test servers, the prerequisites script ran on eight servers and the first six migrations were applied to a SQL Server 2022 database. A Worker service under a managed service account then collected from six servers through the endpoint. `AddPatchBaselines` has not been applied there.
 
@@ -100,8 +101,8 @@ Remote targets, the server inventory and the patch-level report are scheduled as
 
 - [x] [Validate the endpoint](deployment/jea/README.md) in the test domain. Passed on 24 December 2026; a signed module is still untested.
 - [ ] Settle the open points in ADR 0010, then run a pilot of about 10 servers.
-- [ ] Merge PR #29, the patch report: baselines, report page and CSV download.
-- [ ] Add the nightly schedule and data retention.
+- [x] Merge the patch report, [PR #29](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/29).
+- [ ] Merge the nightly schedule and data retention. Turn them on only after the pilot: 08:00 UTC and 90 days are approved.
 
 Other reviewed local ReadOnly packages, discovery beyond the compiled allowlist, further typed report families and side-effecting automation are unscheduled. Each needs separate design, threat analysis, authorization, failure recovery, tests and approval. Arbitrary script upload and command execution are outside the product plan.
 

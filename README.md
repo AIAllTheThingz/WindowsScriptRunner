@@ -12,7 +12,7 @@ The solution includes:
 - an isolated PowerShell 7 child-process boundary;
 - two reviewed, hash-pinned production packages, `windows.local-host-inventory` and `windows.remote-server-inventory`, both version `1.0.0`;
 - strict Local Host Inventory parsing with immutable typed report persistence;
-- a server list with CSV import, read-only inventory collection from those servers, off by default, and a patch report that compares each server with a baseline;
+- a server list with CSV import, read-only inventory collection from those servers, on request or each night, a patch report that compares each server with a baseline, and deletion of old results; collection, its schedule and the deletion are off by default;
 - a Negotiate-protected Razor Pages portal with SID-based authorization, a dashboard, job list, Workers page, server list, collection results, patch report, safe typed inventory views, and trusted approval/rejection workflow; and
 - installers for IIS, the Worker service, SQL migrations, the reviewed packages and the inventory endpoint, plus a prerequisites script for each server role.
 
@@ -20,12 +20,12 @@ The local inventory package is ReadOnly, local-only, parameterless, and DryRun-o
 
 The remote package is also ReadOnly and DryRun-only. It takes one argument, the server name, and signs in with Kerberos as the Worker's service account. Each server is its own job, and its typed result or failure reason is stored in the transaction that ends that job.
 
-Phases 1–8, the Phase 9 deployment tooling, the server list, collection and the prerequisites script are merged into `main`. Collection [passed in a test domain](docs/validation-report.md#server-collection-in-a-test-domain) and stays off until a pilot of about 10 servers. The patch report is in [PR #29](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/29) and the nightly schedule has not started; see the [roadmap](docs/roadmap.md). Representative-environment validation, backup/restore and rollback rehearsal, operational ownership, and production approval remain open Phase 9 work. No production rollout is claimed.
+Phases 1–8, the Phase 9 deployment tooling, the server list, collection, the patch report and the prerequisites script are merged into `main`. Collection [passed in a test domain](docs/validation-report.md#server-collection-in-a-test-domain) and stays off until a pilot of about 10 servers. The nightly schedule and data retention are in review; see the [roadmap](docs/roadmap.md). Representative-environment validation, backup/restore and rollback rehearsal, operational ownership, and production approval remain open Phase 9 work. No production rollout is claimed.
 
 ## Solution structure
 
 - `src/WindowsScriptRunner.Web` — Razor Pages portal and liveness/readiness endpoints
-- `src/WindowsScriptRunner.Worker` — registration, heartbeat, queue polling, lease renewal/recovery, and dispatch
+- `src/WindowsScriptRunner.Worker` — registration, heartbeat, queue polling, lease renewal/recovery, dispatch, and the nightly collection schedule
 - `src/WindowsScriptRunner.Application` — use-case handlers and persistence, audit, clock, and report abstractions
 - `src/WindowsScriptRunner.Automation` — reviewed package catalog, registration, PowerShell orchestration, and the two production handlers
 - `src/WindowsScriptRunner.Domain` — aggregates, lifecycle rules, identifiers, managed servers, and immutable report model

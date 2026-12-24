@@ -1720,6 +1720,11 @@ public sealed class PortalWebFlowTests
             JobId jobId,
             ServerCollectionFailure failure,
             CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<int> DeleteFinishedBeforeAsync(
+            DateTimeOffset finishedBeforeUtc,
+            int maximumCount,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class PortalPatchBaselineRepository(PortalState state) : IPatchBaselineRepository

@@ -108,6 +108,36 @@ A server whose last collection is still open is skipped. If no Worker takes a jo
 request cancels and replaces it. Collected values are Windows name and edition, build and revision, last update
 date, last start and pending restart.
 
+## Collect every night and delete old results
+
+Both are off by default. After the pilot, set these values in the protected configuration of every Worker that has the
+package enabled, use the same values on each, and restart the Worker service:
+
+| Setting | Value |
+| --- | --- |
+| `Automation:RemoteServerInventory:NightlyRunUtc` | Start time in UTC, for example `08:00`. Empty turns the nightly run off |
+| `Automation:RemoteServerInventory:RetentionDays` | How many days to keep finished collections, for example `90`. `0` keeps them all |
+
+The nightly run covers all enabled servers and starts once a night, however many Workers there are. The time does
+not follow daylight saving. If no Worker is running at that time, the run can start up to 4 hours late; after
+that, the night is skipped. A UTC date has at most one nightly run, so a later start time that you set after that
+date's run has started applies from the next date. Nightly runs appear in **Collections** with the requester
+`system:server-collection-schedule`, for report readers, approvers and administrators.
+
+Deletion removes finished collections and their jobs, at most 200 a minute for each Worker, and cannot be undone without a database
+backup. The latest successful result and the latest attempt of each server always stay, so the patch report does not
+change. An old run then shows only the servers that still have a result in it. Servers, baselines and audit
+events are never deleted.
+
+Each start and each deletion is an audit event. If a nightly run is missing, the Worker's log has the reason, such as
+no enabled servers or a package that is not registered. An installed service logs to the Windows Application log,
+which needs two steps that have not been tried on an installed service yet:
+
+- An administrator registers the source once in Windows PowerShell:
+  `New-EventLog -LogName Application -Source WindowsScriptRunner.Worker`. The service account may not do this itself.
+- The protected configuration sets `Logging:EventLog:LogLevel:WindowsScriptRunner.Worker` to `Information`. Without it,
+  only warnings are logged, and a run without enabled servers is not a warning.
+
 ## Read the patch report
 
 After each Patch Tuesday an administrator opens **Administration**, then the patch baselines, and enters the lowest
