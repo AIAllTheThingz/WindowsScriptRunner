@@ -1,6 +1,6 @@
 # Authorization matrix
 
-Phase 8 authorization is based on authenticated Windows token SIDs and configured group SIDs. Browser-provided names, role claims, or form fields do not grant access. All listed resource decisions use the `JobDetailResponse` produced by Application and fail closed when identity mapping or the resource is unavailable.
+Authorization is based on authenticated Windows token SIDs and configured group SIDs. Browser-provided names, role claims, or form fields do not grant access. All listed resource decisions use the `JobDetailResponse` produced by Application and fail closed when identity mapping or the resource is unavailable.
 
 ## Policies
 
@@ -14,6 +14,8 @@ Phase 8 authorization is based on authenticated Windows token SIDs and configure
 | `WindowsScriptRunner.Administrator` | Administrator |
 
 Only static assets and the three health endpoints opt out of the fallback policy. `WindowsScriptRunner.Administrator` protects `/Administration` and the server list below it.
+
+The capabilities come from the `WindowsAuthorization` group SIDs. See [Windows authentication](windows-authentication.md#group-configuration).
 
 ## Job resource requirements
 
@@ -49,6 +51,7 @@ The review and decision requirements deliberately do not treat a group as eviden
 | `GET /Reports/LocalHostInventory` | Authenticated; lists at most 100 typed reports and filters each through View typed report. |
 | `GET /Reports/LocalHostInventory?JobId={jobId}` | Authenticated plus View typed report for that job. Unauthorized lookup is forbidden. |
 | `GET /Reports/LocalHostInventory/Details/{reportId:guid}` | Authenticated plus View typed report for the report's job. |
+| `GET /Scripts`, `GET /Audit`, `GET /Privacy` | Authenticated; placeholder pages without data. They are not in the navigation. |
 | `GET /Approvals` | Approver policy; lists at most 100 `AwaitingApproval` jobs. |
 | `GET /Approvals/Review/{jobId:guid}` | Approver policy plus Review and Decide resource requirements. |
 | `POST /Approvals/Review/{jobId:guid}?handler=Approve` | Same review/decision authorization and ASP.NET Core antiforgery validation. |

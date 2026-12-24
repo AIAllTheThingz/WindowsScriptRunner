@@ -49,3 +49,5 @@ On success, atomically complete the read-only DryRun and remove the lease. Map n
 ## Subsequent status
 
 Phase 7 implemented the deferred reporting boundary as ADR 0008. The raw output is still never persisted: strict Reporting validation produces a typed result, and Application atomically stores the immutable report with job completion, lease deletion, and audit.
+
+[ADR 0010](0010-remote-server-inventory-and-patch-reports.md) added the second reviewed package, `windows.remote-server-inventory` `1.0.0`, so Automation now contains two artifacts. Remoting exists only in that package. The local package is unchanged.

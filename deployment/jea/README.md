@@ -23,7 +23,9 @@ and update revision, last update date, last start time and whether a restart is 
 ## Before you start
 
 1. Create a group managed service account for the Worker. Only the Worker hosts may retrieve its password.
-   Mark it as sensitive so that it cannot be delegated, and add it to no administrators group.
+   Mark it as sensitive so that it cannot be delegated, and add it to no administrators group. A new domain
+   first needs a KDS root key, which `Install-ServerPrerequisites.ps1 -Role DomainController` creates; accounts
+   can be created about 10 hours later.
 2. Install the Worker service under that account. See [Windows Service](../windows-service/README.md).
 3. Sign `WindowsScriptRunner.Inventory.psd1` and `.psm1` with your organization's code-signing certificate, and
    note its thumbprint. `-AllowUnsignedModule` exists for a test lab only.
@@ -56,7 +58,49 @@ then set these values in the Worker's protected configuration:
 | `Automation:RemoteServerInventory:Enabled` | `true` |
 | `Automation:RemoteServerInventory:RegisterOnStartup` | `true` for the first start |
 | `Automation:RemoteServerInventory:AllowedDomainSuffixes` | The DNS domains the Worker may connect to, for example `contoso.com` |
+| `PowerShellExecution:AllowedScriptRoot` | `<InstallRoot>\automation`, where the installer placed the package |
+| `PowerShellExecution:WorkingRoot` | A separate local folder that the Worker's account may write to |
+| `Worker:QueueProcessingEnabled` | `true`, which is the default |
 | `Worker:MaxConcurrentJobs` | How many servers to collect at once; the default is 1 |
 
 The Worker does not start if collection is enabled without a domain. Every Worker that enables the package may
 collect from every listed server, so all of them need the same access.
+
+## Fill the server list
+
+An administrator opens **Administration**, then the server list, and adds servers one at a time or imports a
+CSV file. Export the file from Excel as "CSV UTF-8". The first row must be the column names:
+
+```text
+Name,Environment,Owner,Enabled
+web01.contoso.com,Production,Web team,TRUE
+sql01.contoso.com,Test,Database team,FALSE
+```
+
+- `Name` is the full DNS name. Short names, IP addresses and ports are refused, and a server may appear once.
+- `Environment` has at most 50 characters and `Owner` at most 200.
+- `Enabled` is `TRUE` or `FALSE`. Only enabled servers are collected.
+- One file holds at most 2,000 servers and 1 MB. A value cannot contain a line break.
+
+New servers are added and listed ones are updated. Servers missing from the file stay as they are; disable a
+server to stop collecting from it. If any row has a problem, nothing is saved and the page lists the rows to correct.
+
+## Collect and read the results
+
+An operator or administrator opens **Collections**, starts a request, and chooses all enabled servers or one
+environment. The run page shows each server. Report readers, approvers and administrators see every run;
+others see only their own.
+
+| Result | Meaning | What to check |
+| --- | --- | --- |
+| Collected | The inventory was saved | |
+| Not reachable | No connection to TCP 5985 within 10 seconds | Name, DNS, firewall, and whether the server is on |
+| Access denied | Kerberos sign-in or the endpoint refused the Worker | Service account, its group, clock difference, and the `CollectorAccount` used for registration |
+| Inventory endpoint not registered | WinRM answered but does not know the endpoint | Run `Register-WsrInventoryEndpoint.ps1` on that server |
+| Invalid answer | The answer was refused; nothing from it is stored | Module version on the server; treat an unexpected answer as suspicious |
+| Blocked | The server is outside `AllowedDomainSuffixes`, or was disabled after the request | Worker configuration and the server list |
+| TimedOut | No result within 60 seconds, or the Worker stopped during the job | Server load and the Worker log |
+
+A server whose last collection is still open is skipped. If no Worker takes a job within 24 hours, the next
+request cancels and replaces it. Collected values are Windows name and edition, build and revision, last update
+date, last start and pending restart. The patch report that compares them with a baseline is not built yet.

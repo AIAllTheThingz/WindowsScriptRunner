@@ -22,7 +22,7 @@ dotnet ef migrations has-pending-model-changes `
   --startup-project .\src\WindowsScriptRunner.Infrastructure\WindowsScriptRunner.Infrastructure.csproj
 ```
 
-`InitialSqlServerPersistence` is the first migration. Generate the deployment artifact at `artifacts/sql/WindowsScriptRunner-idempotent.sql`. The repository policy ignores generated `artifacts/`, so the SQL file is intentionally not committed. Tests generate the same idempotent SQL from the migration assembly, apply it twice to real SQL Server, and verify that it contains no environment-specific connection string or credential.
+The history holds six migrations: `InitialSqlServerPersistence`, `AddWorkerQueueLeases`, `AddDurableLocalHostInventoryReports`, `AddTrustedDryRunApprovalEvidence`, `AddServers`, and `AddServerCollections`. Generate the deployment artifact at `artifacts/sql/WindowsScriptRunner-idempotent.sql`. The repository policy ignores generated `artifacts/`, so the SQL file is intentionally not committed. Tests generate the same idempotent SQL from the migration assembly, apply it twice to real SQL Server, and verify that it contains no environment-specific connection string or credential.
 
 Create a migration only after the EF model is stable:
 
@@ -46,7 +46,7 @@ dotnet ef migrations script --idempotent `
 
 Rollback a disposable database to the empty model with `dotnet ef database update 0` using the same project, startup project, and context arguments. For a production rollback, restore from the deployment backup or apply a separately reviewed down script only after rehearsing it against a production-like copy; the application does not perform rollback automatically.
 
-Production processes do not apply migrations by default. Apply the reviewed artifact through deployment tooling before starting the new application version. Back up production data and rehearse both forward and rollback procedures in the target SQL Server version before deployment.
+Production processes do not apply migrations by default. Apply the reviewed artifact with [`Invoke-ReviewedMigration.ps1`](../deployment/sql/README.md) before starting the new application version. If you use `sqlcmd` yourself, add `-I`: `sqlcmd` turns `QUOTED_IDENTIFIER` off by default, and the script then fails on filtered indexes. Back up production data and rehearse both forward and rollback procedures in the target SQL Server version before deployment.
 
 ## Phase 4 migration
 

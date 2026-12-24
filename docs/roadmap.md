@@ -1,8 +1,7 @@
 # Windows Script Runner roadmap
 
-This is the single source of truth for project status and execution order. It was reconciled on
-2026-09-07 against the reviewed Phase 9B baseline at `fe45ee5` (PR #16), with implementation in PR #17,
-and its direction was reset on 2026-12-21.
+This is the single source of truth for project status and execution order. Its direction was reset on
+2026-12-21. It was last reconciled on 2026-12-23 against `main` at `3dd657b` (PR #27) and the open PR #28.
 
 ## Direction
 
@@ -12,10 +11,22 @@ reports. Development proceeds in this order, one pull request per change:
 
 | Step | Outcome | Status |
 | --- | --- | --- |
-| 1 | Accepted one-command test environment with an opt-in end-to-end inventory job; Pester in CI | Complete |
-| 2 | Installers that lock down their directories and are covered by tests | Complete |
-| 3 | Portal job list, Workers page, and dashboard | Complete |
+| 1 | Accepted one-command test environment with an opt-in end-to-end inventory job; Pester in CI | Complete ([PR #19](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/19), [PR #21](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/21)) |
+| 2 | Installers that lock down their directories and are covered by tests | Complete ([PR #22](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/22)) |
+| 3 | Portal job list, Workers page, and dashboard | Complete ([PR #23](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/23)) |
 | 4 | Server inventory and patch-level report against remote servers | In progress; design accepted in [ADR 0010](decisions/0010-remote-server-inventory-and-patch-reports.md) |
+
+Step 4 is delivered in four pull requests:
+
+| Part | Outcome | Status |
+| --- | --- | --- |
+| 1 | Server list with CSV import and audit | Complete ([PR #25](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/25)) |
+| 2 | Read-only collection through a restricted endpoint on each server | In review ([PR #28](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/28)); not yet run in a domain |
+| 3 | Patch report: baselines, report page, and CSV download | Planned |
+| 4 | Nightly schedule and data retention | Planned |
+
+[`Install-ServerPrerequisites.ps1`](../PSScripts/Install-ServerPrerequisites.ps1) ([PR #26](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/26),
+[PR #27](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/27)) prepares servers for the test domain and later deployments.
 
 This work does not wait for Phases 9B–11. Those phases still gate every production deployment, and
 each production release must validate the capabilities it contains.
@@ -25,9 +36,8 @@ each production release must validate the capabilities it contains.
 Windows Script Runner supports two reviewed, hash-pinned, ReadOnly/DryRun automation packages.
 `windows.local-host-inventory` version `1.0.0` reads the Worker's own host.
 `windows.remote-server-inventory` version `1.0.0` reads the servers in the server list. Both are off by
-default, and the remote one has not been validated in a domain yet. Step 4 above is delivered in four
-pull requests: server list, collection, patch report, then schedule and retention; the last two have
-not started. The application still holds no credential.
+default, and the remote one has not been validated in a domain yet. Collection stays off until it passes
+in a test domain, then in a pilot of about 10 servers. The application still holds no credential.
 
 Status meanings:
 
@@ -54,12 +64,15 @@ Status meanings:
 
 Phase 6 was merged before its dependent Phase 7 work. Subsequent merged work adopted the pinned
 Public-AI-Governance baseline, removed redundant code and assets, and corrected SQL and full-suite
-test portability through PRs #11–#16. The current PR #17 follow-up record is 770 passed, 0 failed,
-and 0 skipped after the bounded Worker binding change; see the [validation report](validation-report.md).
+test portability through PRs #11–#16. [PR #17](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/17) added guarded target-machine deployment, native
+IIS/Hosting Bundle preflight, certificate and SNI verification, backup verification, and the
+authenticated fixed Local Host Inventory request path. [PR #18](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/18) added Windows CI and made the
+Worker survive SQL Server outages. [PR #20](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/20) made the Administration page enforce its policy.
 
-The Phase 9 foundation is implemented, but it is not production-readiness evidence. Phase 9B now
-adds guarded target-machine deployment, native IIS/Hosting Bundle preflight, certificate and SNI
-verification, backup verification, and the authenticated fixed Local Host Inventory request path.
+The current validation record is 867 .NET tests and 104 Pester tests passed, with 0 failed and 0 skipped,
+in Windows CI for PR #28; see the [validation report](validation-report.md).
+
+The Phase 9 foundation is implemented, but it is not production-readiness evidence.
 No representative Windows Server/IIS deployment, production SQL rollout, or production use is
 claimed.
 
@@ -113,12 +126,13 @@ Exit gate:
 
 ### Phase 10 — controlled ReadOnly pilot
 
-**Status: Blocked by Phase 9**
+**Status: Blocked by Phase 9B**
 
 Pilot only the existing Local Host Inventory package on an explicit operational allowlist of Worker
 hosts and users. Keep the package local-only, parameterless, ReadOnly, and DryRun-only. Monitor job success,
 lease recovery, execution bounds, authorization denials, report availability, audit records, alerts,
-and support procedures through an approved observation window.
+and support procedures through an approved observation window. The pilot of about 10 servers for remote
+collection is a separate gate in [ADR 0010](decisions/0010-remote-server-inventory-and-patch-reports.md).
 
 Exit gate:
 

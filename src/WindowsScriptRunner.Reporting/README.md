@@ -10,4 +10,4 @@ The parser returns one immutable `ValidatedLocalHostInventoryReport`. `LocalHost
 
 Reporting is not a generic report engine. It does not support CSV, HTML, text reports, uploads, user schemas, arbitrary payloads, visual design, additional packages, or Web presentation code. The protected Phase 8 Web adapter consumes only Application's typed response through a separate safe view model; Reporting still exposes no browser, download, or generic report surface.
 
-See [ADR 0008](../../docs/decisions/0008-typed-durable-inventory-reporting.md), [database schema](../../docs/database-schema.md), and [security](../../docs/security.md).
+See [ADR 0008](../../docs/decisions/0008-typed-durable-inventory-reporting.md), [ADR 0010](../../docs/decisions/0010-remote-server-inventory-and-patch-reports.md), [database schema](../../docs/database-schema.md), and [security](../../docs/security.md).

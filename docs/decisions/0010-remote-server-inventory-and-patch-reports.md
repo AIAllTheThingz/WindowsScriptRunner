@@ -6,7 +6,7 @@
 ## Context
 
 The team needs an inventory of about 800 Windows servers and a report of which ones are behind on
-patches. Today the only package reads the Worker's own host, and `security.md` promises that no
+patches. When this was written, the only package read the Worker's own host, and `security.md` promised that no
 remoting, credential retrieval or secret injection exists. This design adds one read-only remote
 collection and nothing else.
 
@@ -122,8 +122,8 @@ made there, and gets its own security review.
 ## Open points
 
 The credential approach, a gMSA with a JEA endpoint on each server, is approved. These points are
-still open. The server list does not depend on them; collection does, so they are settled before its
-pull request.
+still open. The server list does not depend on them. Collection was built on the assumptions below, so
+confirm them before the pilot.
 
 | Question | Assumed until answered |
 | --- | --- |

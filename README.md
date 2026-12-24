@@ -1,6 +1,6 @@
 # Windows Script Runner
 
-Windows Script Runner is a Windows-hosted .NET application for controlled automation. Phases 1–8 and the Phase 9 deployment-tooling foundation are merged into `main`; the application has not been deployed or rolled out.
+Windows Script Runner is a Windows-hosted .NET application for controlled automation. It reads the Worker's own host and, once turned on, the Windows servers in a managed list. It has not been deployed to production.
 
 ## Current status
 
@@ -12,34 +12,38 @@ The solution includes:
 - an isolated PowerShell 7 child-process boundary;
 - two reviewed, hash-pinned production packages, `windows.local-host-inventory` and `windows.remote-server-inventory`, both version `1.0.0`;
 - strict Local Host Inventory parsing with immutable typed report persistence;
-- a server list and read-only inventory collection from those servers, off by default and not yet validated in a domain; and
-- a Negotiate-protected Razor Pages portal with SID-based authorization, safe typed inventory views, and trusted approval/rejection workflow.
+- a server list with CSV import, and read-only inventory collection from those servers, off by default and not yet validated in a domain;
+- a Negotiate-protected Razor Pages portal with SID-based authorization, a dashboard, job list, Workers page, server list, collection results, safe typed inventory views, and trusted approval/rejection workflow; and
+- installers for IIS, the Worker service, SQL migrations, the reviewed packages and the inventory endpoint, plus a prerequisites script for each server role.
 
 The local inventory package is ReadOnly, local-only, parameterless, and DryRun-only. Its successful result is validated against the exact schema and stored as one typed SQL report in the same transaction that completes the job, removes the lease, and records bounded audit metadata. Raw stdout, stderr, and arbitrary JSON are not persisted.
 
-Phases 1–8 and the Phase 9 deployment-tooling foundation are implemented and merged into `main`. Representative-environment validation, backup/restore and rollback rehearsal, operational ownership, and production approval remain the current Phase 9 work. No production rollout is claimed.
+The remote package is also ReadOnly and DryRun-only. It takes one argument, the server name, and signs in with Kerberos as the Worker's service account. Each server is its own job, and its typed result or failure reason is stored in the transaction that ends that job.
+
+Phases 1–8, the Phase 9 deployment tooling, the server list and the prerequisites script are merged into `main`. Collection is in [PR #28](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/28). The patch-level report and the nightly schedule have not started; see the [roadmap](docs/roadmap.md). Representative-environment validation, backup/restore and rollback rehearsal, operational ownership, and production approval remain open Phase 9 work. No production rollout is claimed.
 
 ## Solution structure
 
-- `src/WindowsScriptRunner.Web` — Razor Pages shell and liveness/readiness endpoints
+- `src/WindowsScriptRunner.Web` — Razor Pages portal and liveness/readiness endpoints
 - `src/WindowsScriptRunner.Worker` — registration, heartbeat, queue polling, lease renewal/recovery, and dispatch
 - `src/WindowsScriptRunner.Application` — use-case handlers and persistence, audit, clock, and report abstractions
-- `src/WindowsScriptRunner.Automation` — reviewed package catalog, registration, PowerShell orchestration, and production handler
-- `src/WindowsScriptRunner.Domain` — aggregates, lifecycle rules, identifiers, and immutable report model
+- `src/WindowsScriptRunner.Automation` — reviewed package catalog, registration, PowerShell orchestration, and the two production handlers
+- `src/WindowsScriptRunner.Domain` — aggregates, lifecycle rules, identifiers, managed servers, and immutable report model
 - `src/WindowsScriptRunner.Infrastructure` — EF Core SQL Server persistence, repositories, migrations, and health checks
 - `src/WindowsScriptRunner.Contracts` — immutable transport DTOs
 - `src/WindowsScriptRunner.PowerShell` — bounded out-of-process PowerShell 7 execution
 - `src/WindowsScriptRunner.Reporting` — strict inventory parsing, validation, canonicalization, and digest calculation
-- `tests` — unit, security, Worker, SQL Server, integration, and real PowerShell tests
+- `tests` — unit, security, Worker, SQL Server, integration, real PowerShell, and setup-script tests
 - `automation` — reserved repository-maintenance automation area
-- `deployment` — Phase 9 deployment tooling, runbooks, and status
+- `deployment` — deployment tooling, its tests, runbooks, and status
+- `PSScripts` — `Install-ServerPrerequisites.ps1`, which prepares a server for its role
 - `docs` — architecture, security, operations, ADRs, roadmap, and validation evidence
 
 ## Prerequisites
 
 - Git
 - A .NET SDK compatible with `global.json`: 10.0.302 or a later 10.0.3xx patch; 10.0.400 alone does not satisfy its `latestPatch` policy
-- PowerShell 7.4 or later for real execution tests and the reviewed package
+- PowerShell 7.4 or later for real execution tests and the reviewed packages
 - SQL Server; the default SQL Server instance on `localhost` is used for development and tests
 - Microsoft `sqlcmd` on PATH for the one-command test setup
 
@@ -68,9 +72,17 @@ dotnet format --verify-no-changes
 dotnet tool run dotnet-ef migrations has-pending-model-changes --project .\src\WindowsScriptRunner.Infrastructure\WindowsScriptRunner.Infrastructure.csproj --startup-project .\src\WindowsScriptRunner.Infrastructure\WindowsScriptRunner.Infrastructure.csproj --configuration Release --no-build
 ```
 
+The PowerShell scripts have separate Pester tests; see [development setup](docs/development-setup.md#test-the-powershell-scripts). Windows CI runs the restore, build, test and format commands and the Pester tests on every pull request.
+
 The current full-suite evidence and historical phase validation are recorded in the [validation report](docs/validation-report.md).
 
 See [development setup](docs/development-setup.md) for local configuration and startup instructions.
+
+## Deploy and collect
+
+1. Prepare each server with [`Install-ServerPrerequisites.ps1`](PSScripts/Install-ServerPrerequisites.ps1).
+2. Follow the [deployment runbook](docs/phase-9-deployment.md) and the [component runbooks](deployment/README.md).
+3. To collect from other servers, follow [inventory endpoint](deployment/jea/README.md). Try it in a test domain first.
 
 ## Operational defaults
 
@@ -80,6 +92,7 @@ See [development setup](docs/development-setup.md) for local configuration and s
 - `Automation:RemoteServerInventory:Enabled` is `false`; enabling it also needs `AllowedDomainSuffixes`.
 - Production Worker identity requires a stable non-empty `Worker:NodeId`.
 - The trusted script root and execution working root must be absolute, local, and non-overlapping.
+- Web and Worker read an optional JSON file outside the release when `WindowsScriptRunnerConfig` holds its absolute path. Environment variables and command-line options override it.
 - Web authenticates with Windows Negotiate. Configure only approved Windows group SIDs through protected environment-specific configuration; `AdministratorGroupSids` must be non-empty outside tests.
 
 Apply reviewed migrations before production startup. Startup migration is an explicit controlled-environment option, not the production default.
@@ -89,7 +102,9 @@ Apply reviewed migrations before production startup. Startup migration is an exp
 - Only the two reviewed inventory packages are executable, and neither has side effects or stored credentials.
 - The local package has no parameters, remoting, or network access. The remote package connects only to listed servers in the configured domains; see [inventory endpoint](deployment/jea/README.md).
 - Queue routing is constrained to the exact `(JobWorkKind, ScriptVersionId)` supported route.
-- Web exposes only authenticated, authorized Local Host Inventory list/lookup/detail views backed by a safe typed view model. It has no generic report endpoint or raw-output download.
+- Web shows inventory only through authenticated, authorized pages backed by safe typed view models. It has no generic report endpoint or raw-output download.
+- The Scripts and Audit pages are placeholders without data and are not in the navigation.
+- No package supports Execute, so the approval workflow is implemented and tested but no current package reaches it.
 - Windows Negotiate, stable SID identity mapping, authorization, trusted approval fingerprints, and approval/rejection workflow are implemented; IIS/Kerberos/SPN/HTTPS deployment validation is not.
 - External secret retrieval and injection are not implemented.
 - There is no generic package discovery, arbitrary script upload, generic reporting, or operating-system sandbox.

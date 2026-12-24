@@ -14,4 +14,4 @@ Canonical absence is null, empty, or whitespace. The pinned definition decides w
 
 Submission also requires the script definition to be enabled at that moment. Disabling a script definition later prevents new submissions but does not retroactively cancel already-submitted jobs in Phase 2; runtime governance for approved or queued jobs after disable is deferred.
 
-Subsequent status: the reviewed package and typed report both revalidate the exact pinned published definition/version. Phase 8 will add the authenticated approval boundary and trusted fingerprint calculation.
+Subsequent status: the reviewed package and typed report both revalidate the exact pinned published definition/version. Phase 8 added the authenticated approval boundary and trusted fingerprint calculation; see [ADR 0009](0009-windows-sid-identity-and-trusted-approval-evidence.md).

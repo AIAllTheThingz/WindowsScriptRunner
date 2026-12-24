@@ -1,8 +1,70 @@
 # Validation report
 
-Validation date: 2026-07-28
+The newest entries come first, followed by the history by phase. Each entry describes the repository on its own
+date and is not updated later. Undated entries are from 2026-07-28. Unless otherwise noted, commands ran from
+the repository root.
 
-Unless otherwise noted, commands ran from the repository root.
+## Server collection and documentation review
+
+Validation date: 2026-12-23, America/Chicago. Source: `621a0a7`, the head of the open [PR #28](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/28), which
+follows `main` at `3dd657b`.
+
+### Windows CI
+
+[CI run 51504750272](https://github.com/AIAllTheThingz/WindowsScriptRunner/actions/runs/51504750272) on Windows Server 2025 with SQL Server LocalDB passed restore, format
+verification, and Release build. [CodeQL run 51504746390](https://github.com/AIAllTheThingz/WindowsScriptRunner/actions/runs/51504746390) passed.
+
+| Suite | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: |
+| Unit | 483 | 0 | 0 |
+| Security | 127 | 0 | 0 |
+| PowerShell | 118 | 0 | 0 |
+| SQL Server | 72 | 0 | 0 |
+| Worker | 64 | 0 | 0 |
+| Integration | 3 | 0 | 0 |
+| **All .NET tests** | **867** | **0** | **0** |
+| Setup script, Pester in PowerShell 7 | 29 | 0 | 0 |
+| Deployment scripts, Pester in Windows PowerShell 5.1 | 75 | 0 | 0 |
+
+### Local run
+
+The same source plus the documentation changes of this review was checked on Windows 11 build `10.0.26200` with
+SDK `10.0.302`, in a session without elevation:
+
+- `dotnet tool restore`, `dotnet restore`, and `dotnet build --configuration Release`: exit 0, 0 warnings, 0 errors.
+- .NET tests, one process for each project: 867 passed, 0 failed, 0 skipped. The SQL Server tests used LocalDB.
+- `dotnet format --verify-no-changes`: exit 0. EF pending-model check: exit 0, no changes since the last migration.
+- `dotnet ef migrations script --idempotent`: exit 0; the script contains all six migrations.
+- Setup tests with Pester 5.8.0 in PowerShell 7: 29 passed.
+- Deployment tests with Pester 5.8.0 in 64-bit Windows PowerShell 5.1: 64 passed, 0 failed, 11 skipped. The skipped
+  tests need elevation or a disposable CI machine; all of them passed in the CI run above.
+
+### Changes since the previous entry
+
+| Pull request | Evidence recorded there |
+| --- | --- |
+| [#18](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/18) | The Worker recovered after SQL Server was stopped and after it was frozen; Windows CI added |
+| [#19](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/19) | 772 .NET and 23 setup tests passed |
+| [#21](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/21) | 773 .NET, 29 setup, and 19 deployment tests passed; live results are in [test setup validation](test-environment-validation.md) |
+| [#23](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/23) | 780 .NET tests passed |
+| [#25](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/25) | 800 servers imported through the running portal |
+| [#26](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/26), [#27](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/27) | Prerequisites script; SQL Server 2022 installed from a remote session on a clean Windows Server 2022 test server |
+| [#28](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/28) | A request for 800 servers saved in about 2 seconds; replacing 800 jobs that no Worker took, about 17 seconds |
+
+On 2026-12-23 the prerequisites script also ran on eight Windows Server 2022 test servers, and all six migrations
+were applied to a SQL Server 2022 database there.
+
+### Documentation
+
+Every maintained Markdown page was compared with the source, scripts, configuration, migrations, and pull
+requests up to `621a0a7`. All relative links and heading anchors resolve, and every PowerShell example parses.
+The generated files under `docs/public-ai-governance/standards-bundle` were not changed.
+
+### Not run
+
+- Registration of the inventory endpoint, a managed service account, and collection from a real server.
+- IIS, HTTPS certificates, SPNs, Kerberos in a browser, and a representative production deployment.
+- Backup restore, rollback, and upgrade rehearsal.
 
 ## PR17 follow-up verification
 

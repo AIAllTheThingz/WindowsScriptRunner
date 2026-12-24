@@ -11,7 +11,7 @@ Windows Negotiate is the only production authentication scheme. The fallback pol
 Protected portal pages include:
 
 - `/Account/SignOut` and `/AccessDenied` safe session/denial guidance;
-- `/Administration` under the Administrator policy, with the server list, its edit page and its CSV import;
+- `/Administration` under the Administrator policy, with the server list, its edit page and its CSV import ([file format](../../deployment/jea/README.md#fill-the-server-list));
 - `/Jobs/Details/{jobId:guid}` after job resource authorization;
 - `/` dashboard with job counts, Worker counts, and recent jobs, limited to what the user may view;
 - `/Jobs` for the paged job list, filtered by status, under the View job rule;
@@ -24,10 +24,12 @@ Protected portal pages include:
 - `/Reports/LocalHostInventory` and `/Reports/LocalHostInventory/Details/{reportId:guid}` for safe typed inventory list, lookup, and detail; and
 - `/Approvals` and `/Approvals/Review/{jobId:guid}` for authorized antiforgery-protected approval/rejection review.
 
+`/Scripts`, `/Audit` and `/Privacy` are authenticated placeholder pages without data and are not in the navigation.
+
 Job submission and approval POSTs delegate to Application. The authenticated actor comes from
-`ICurrentUser`; the fixed request uses no browser-supplied package, target, or parameters, and the
-Application handler commits the job and audit event atomically. A successful request redirects to job
-details. Approval handlers recompute trusted fingerprint evidence and Domain retains separation of
+`ICurrentUser`; the fixed inventory request uses no browser-supplied package, target, or parameters, and a
+collection request accepts only an environment name. The Application handler commits the jobs and audit
+event atomically. A successful request redirects to the job details or the collection run. Approval handlers recompute trusted fingerprint evidence and Domain retains separation of
 duties rules. A successful decision redirects to the queue; stale or invalid decisions show a generic
 error.
 
@@ -37,7 +39,7 @@ Web does not:
 - reference Worker, Automation, PowerShell, or Reporting;
 - expose raw stdout/stderr, arbitrary JSON, report downloads, lease/fencing/working-file provenance, or secure references;
 - trust browser user names, roles, fingerprints, or separation-of-duties claims;
-- upload or select arbitrary scripts, inject credentials, retrieve secrets, or dispatch arbitrary
+- upload or select scripts, inject credentials, retrieve secrets, or dispatch arbitrary
   work; or
 - include production IIS configuration.
 

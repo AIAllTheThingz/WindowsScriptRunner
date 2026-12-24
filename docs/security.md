@@ -1,6 +1,6 @@
 # Security properties
 
-These properties describe the Phase 8 implementation merged into `main`. Phase 8 adds the first authenticated Web portal without weakening the existing Worker, PowerShell, reporting, lease, or Domain boundaries. It has not been deployed or rolled out.
+These properties describe the current implementation, including server collection. It has not been deployed to production.
 
 - No raw credential property exists in the domain model; `CredentialReference` stores only an external identifier.
 - `SecureReference` job parameters must contain a canonical non-empty `CredentialReferenceId` GUID. Application handlers resolve the ID, reject missing or disabled references, store only the canonical ID, and never audit external vault identifiers.
@@ -39,7 +39,7 @@ These properties describe the Phase 8 implementation merged into `main`. Phase 8
 - Production startup migration is disabled by default. Readiness reports unhealthy if SQL is unavailable or migrations are pending, while liveness remains independent of SQL.
 - Database constraints and triggers repeat critical integrity rules, including unique aggregate keys, one active execution per job, valid enum ranges, temporal ordering, and Execute-with-DryRun publication.
 
-Executable signing, external credential retrieval, operating-system sandboxing, runtime cancellation policy for already-submitted jobs after script disable, and production operational hardening are not implemented. Phase 8 does not add IIS/HTTPS/SPN configuration, Kerberos delegation validation, external identity federation, account provisioning, production secret integration, or deployment controls.
+Executable signing, external credential retrieval, operating-system sandboxing, runtime cancellation policy for already-submitted jobs after script disable, and production operational hardening are not implemented. External identity federation, account provisioning, and integration with a secret vault are not implemented either. IIS and HTTPS are configured by the [deployment tooling](../deployment/README.md); SPNs, Kerberos, and a representative IIS host have not been validated.
 
 ## Windows identity, authorization, and portal security
 
@@ -58,7 +58,7 @@ See [Windows authentication](windows-authentication.md), [authorization matrix](
 
 ## Queue and routing security
 
-- With the reviewed package disabled, production registers no `IJobWorkHandler`, advertises zero routes, and leases no jobs.
+- With both reviewed packages disabled, production registers no `IJobWorkHandler`, advertises zero routes, and leases no jobs.
 - Worker continues to have no PowerShell project reference, `Process.Start`, `System.Diagnostics.Process`, or `System.Management.Automation` use.
 - Candidate and claimed-work descriptors contain no parameters, serialized values, credential-reference IDs, external identifiers, or script content.
 - The SQL candidate projection is bounded, parameterized, filters exact eligible status, lease absence, and handler-supported `ScriptVersionId`, and orders deterministically.
