@@ -83,7 +83,7 @@ rules as today: size limit, exact fields, no duplicates, bounded text. The answe
 the requested server.
 
 **Patch report.** A new `PatchBaselines` table holds, per Windows build, the lowest acceptable
-revision and its release date. Administrators update it after Patch Tuesday. Each server is shown as:
+revision and its release date. The Worker or an administrator updates it. Each server is shown as:
 
 | Result | Meaning |
 | --- | --- |
@@ -98,6 +98,20 @@ not change until the restart.
 
 This works for Windows Server 2016 and later, where updates are cumulative. Older versions appear as
 *Unknown build*. The report shows the Windows patch level only, not SQL Server or other products.
+
+**Automatic baselines.** Added on 2026-12-25, because entering the baselines by hand each month was not acceptable. When a
+Worker setting is on, the Worker reads Microsoft's public security update feed (`api.msrc.microsoft.com`) once a day and
+sets the baseline of each Windows Server build in it. This is the application's only internet connection. It is off by default.
+
+- The baseline is the newest security update of the build in this month's and last month's documents, also when
+  Microsoft released it outside Patch Tuesday. Its release date is the day on which most of its fixes were published.
+- Builds that the feed does not list keep their baseline. A change by hand to a listed build is replaced within a day.
+- Hotpatches are not used as a baseline. A server that gets hotpatches instead of the full monthly update is therefore
+  shown as *Behind* until it installs a full update.
+- If the feed cannot be read or has an unexpected form, no baseline changes, the Worker logs a warning and tries again
+  in an hour.
+- Rejected: using the highest revision found on the team's own servers. It needs no internet, but shows every server as
+  *Current* when nobody has installed the update.
 
 **Nightly schedule.** A Worker setting holds the local start time; empty, the default, means no nightly
 run. The approved time is 02:00 Central Time, for all enabled servers. The Worker checks once a minute with the SQL
@@ -145,14 +159,13 @@ made there, and gets its own security review.
 
 ## Open points
 
-The credential approach, a gMSA with a JEA endpoint on each server, is approved. These points are
-still open. The server list does not depend on them. Collection and the patch report were built on the assumptions
-below, so confirm them before the pilot.
+The credential approach, a gMSA with a JEA endpoint on each server, is approved. The other points were answered on
+2026-12-25. Still open: which forests trust the Worker's forest, and which servers are in the pilot.
 
-| Question | Assumed until answered |
+| Question | Answer |
 | --- | --- |
-| Are all 800 servers in one Active Directory forest, or in trusted ones? Any DMZ or workgroup servers? | One forest; the others are left out |
+| Are all 800 servers in one Active Directory forest, or in trusted ones? Any DMZ or workgroup servers? | No, there are several forests, one of them a DMZ. The pilot covers the Worker's forest only. A forest that trusts it should work with the same Worker, which is not tested. Others need their own installation, because any Worker that shares a database may take any server's job |
 | Can Group Policy or another tool put the JEA files on every server? | Yes |
-| Are any servers older than Windows Server 2016? | They appear as *Unknown build* |
-| Is entering the baseline by hand each month acceptable? | Yes; no outbound internet access is added |
+| Are any servers older than Windows Server 2016? | Yes. They are left out of the server list. Their security updates have ended, so there is no baseline to compare with |
+| Is entering the baseline by hand each month acceptable? | No. The Worker can read the baselines from Microsoft's update feed; see *Automatic baselines* |
 | Is there a test domain, or should one be built? | Yes, since 2026-12-23. Collection passed there on 2026-12-24 |

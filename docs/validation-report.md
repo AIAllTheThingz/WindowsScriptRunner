@@ -4,6 +4,21 @@ The newest entries come first, followed by the history by phase. Each entry desc
 date and is not updated later. Undated entries are from 2026-07-28. Unless otherwise noted, commands ran from
 the repository root.
 
+## Patch baselines from Microsoft's update feed
+
+Validation date: 2026-12-25, America/Chicago. Source: `main` at `099a5e6` plus the uncommitted feed change, on Windows 11
+build `10.0.26200` with SDK `10.0.302` and a local SQL Server. Windows CI has not run on this change yet.
+
+| Check | Result |
+| --- | --- |
+| Format verification, Release build, and pending model changes | Passed; 0 warnings, no model change |
+| .NET tests | 983 passed, 0 failed, 0 skipped: 547 unit, 144 security, 118 PowerShell, 78 SQL Server, 93 Worker, 3 integration |
+| One reading of the real feed by the new Worker service class, with the results kept in memory | 7.5 seconds, 198 MB peak memory, 4 baselines: 14393.9784, 17763.9625, 20348.6019 and 26100.34034, all released 2026-12-10 |
+| The same rule in a separate script, for four pairs of months from August to December 2026 | One newest revision for each build; the December pair gave the same four results |
+
+Not run: an installed Worker that reads the feed and saves to SQL Server, a connection through a proxy, a month change, a
+server with hotpatches, the changed page in a browser, and the Pester tests, because no script changed.
+
 ## Upgrade to Central Time and a real nightly run in a test domain
 
 Validation dates: 2026-12-24 and 2026-12-25, America/Chicago. Source: `main` at `bf3c2d6`, in the

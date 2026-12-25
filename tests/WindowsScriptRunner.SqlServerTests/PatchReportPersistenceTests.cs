@@ -57,6 +57,43 @@ public sealed class PatchReportPersistenceTests
     }
 
     [Fact]
+    public async Task TheUpdateFeedAddsAndChangesBaselinesInOneCommit()
+    {
+        await using var database = await SqlServerDatabase.CreateAsync();
+        await AddBaselineAsync(database, 20348, 5700, July);
+        await AddBaselineAsync(database, 17763, 8000, July);
+        var month =
+            """
+            {
+              "ProductTree": { "FullProductName": [{ "ProductID": "2", "Value": "Windows Server 2022" }] },
+              "Vulnerability": [{
+                "Remediations": [
+                  { "SubType": "Security Update", "FixedBuild": "10.0.20348.5800", "ProductID": ["2"] },
+                  { "SubType": "Security Update", "FixedBuild": "10.0.26100.33000", "ProductID": ["2"] }
+                ],
+                "RevisionHistory": [{ "Date": "2026-08-11T07:00:00" }]
+              }]
+            }
+            """u8.ToArray();
+        async Task<int> ApplyAsync()
+        {
+            await using var scope = new PersistenceTestScope(database);
+            return await new ApplyUpdateFeedHandler(scope.Baselines, scope.Audits, scope.UnitOfWork, scope.CoordinationClock)
+                .HandleAsync([month], CancellationToken.None);
+        }
+
+        Assert.Equal(2, await ApplyAsync());
+        Assert.Equal(0, await ApplyAsync());
+
+        await using var check = new PersistenceTestScope(database);
+        Assert.Equal(
+            [(17763, 8000, July), (20348, 5800, August), (26100, 33000, August)],
+            (await check.Baselines.ListAsync(CancellationToken.None))
+                .Select(baseline => (baseline.Build, baseline.Revision, baseline.ReleaseDate)));
+        Assert.Equal(4, await check.Context.AuditEvents.CountAsync());
+    }
+
+    [Fact]
     public async Task EightHundredServersAreReportedWithTwoQueries()
     {
         await using var database = await SqlServerDatabase.CreateAsync();

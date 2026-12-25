@@ -5,7 +5,7 @@
 }
 
 <h1>Patch baselines</h1>
-<p>The lowest acceptable update revision for each Windows build. The <a asp-page="/Reports/Patches">patch report</a> compares every enabled server with it. Update the baselines after each Patch Tuesday.</p>
+<p>The lowest acceptable update revision for each Windows build. The <a asp-page="/Reports/Patches">patch report</a> compares every enabled server with it. If the Worker is set to read Microsoft's update feed, it sets these baselines every day and replaces your changes to the builds in the feed. Otherwise, update them after each Patch Tuesday.</p>
 <p><a class="btn btn-primary" asp-page="/Administration/PatchBaselines/Edit">Add baseline</a></p>
 
 @if (Model.Baselines.Count == 0)

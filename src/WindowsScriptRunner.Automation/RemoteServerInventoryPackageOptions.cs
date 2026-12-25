@@ -21,4 +21,7 @@ public sealed class RemoteServerInventoryPackageOptions
 
     /// <summary>How many days finished collections stay in the database. 0 keeps them all.</summary>
     public int RetentionDays { get; set; }
+
+    /// <summary>Whether the Worker sets the patch baselines from Microsoft's update feed, over the internet.</summary>
+    public bool UpdateBaselinesFromMicrosoft { get; set; }
 }

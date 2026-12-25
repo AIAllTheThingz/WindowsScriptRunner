@@ -30,6 +30,7 @@ Server list, collection, and patch report:
 - `FailServerCollectionCommand` ends the job of one server with an outcome and a reason in one commit.
 - `RequestNightlyServerCollectionHandler` requests the run of the current night, at most once for each local date. `DeleteOldServerCollectionsHandler` deletes one batch of old collections with their jobs and audits the counts, in one commit.
 - `AddPatchBaselineCommand` and `UpdatePatchBaselineCommand` save the lowest acceptable revision and its release date for one Windows build, with an audit event. An update fails when the baseline changed since it was read.
+- `ApplyUpdateFeedHandler` sets the baseline of every Windows build in the documents of Microsoft's update feed, with one audit event for each change, in one commit. Only the Worker registers it.
 - `GetPatchReportHandler` compares the last successful answer of every enabled server with the baselines, using the database time.
 
 `AddApplication` registers the queries, Worker, queue, lease, report, and collection-result handlers for both hosts. `AddWebPortalApplication` adds the requests, approval, server list, and patch report handlers for Web. The Worker registers the collection request handler too, together with the nightly and deletion handlers, which Web does not have. The handlers for the draft, target, parameter, submit, transition, and unleased completion commands are covered by tests but are not registered in either host.

@@ -140,10 +140,30 @@ under the source `WindowsScriptRunner.Worker`, but only warnings and errors, and
 set `Logging:EventLog:LogLevel:WindowsScriptRunner.Worker` to `Information` in the protected configuration and restart
 the Worker service. The [Worker installer](../windows-service/README.md#event-log) registers the source.
 
+## Set the patch baselines
+
+A baseline is the lowest acceptable revision of a Windows build and its release date. There are two ways to set it.
+
+**From Microsoft's update feed.** Off by default. Set `Automation:RemoteServerInventory:UpdateBaselinesFromMicrosoft` to
+`true` in the Worker's protected configuration and restart the Worker service. The Worker then reads the feed when it
+starts and once a day.
+
+- The Worker host needs outgoing HTTPS (TCP 443) to `api.msrc.microsoft.com`. It downloads about 50 MB a day and sends only
+  the month. If the host reaches the internet through a proxy, set the `HTTPS_PROXY` environment variable for the service.
+  A proxy has not been tested.
+- The baseline is the newest security update of each Windows Server build from 2016 on, including one that Microsoft
+  releases outside Patch Tuesday. Servers without it are *Behind* from the next reading on.
+- A server that gets hotpatches instead of the full monthly update is *Behind* until it installs a full update.
+- A baseline that you change by hand is replaced within a day if the feed lists its build.
+- If a reading fails, the baselines stay as they are, the Worker writes a warning to the Windows Application log, and
+  it tries again in an hour. Check the date in the **Last changed** column if the report looks too good.
+
+**By hand.** After each Patch Tuesday an administrator opens **Administration**, then the patch baselines, and enters the
+values for each Windows build.
+
 ## Read the patch report
 
-After each Patch Tuesday an administrator opens **Administration**, then the patch baselines, and enters the lowest
-acceptable revision and its release date for each Windows build. **Patch report** then shows every enabled server:
+**Patch report** shows every enabled server:
 
 | Result | Meaning |
 | --- | --- |
