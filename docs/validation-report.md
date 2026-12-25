@@ -4,6 +4,28 @@ The newest entries come first, followed by the history by phase. Each entry desc
 date and is not updated later. Undated entries are from 2026-07-28. Unless otherwise noted, commands ran from
 the repository root.
 
+## Patch baseline feed on an installed Worker in a test domain
+
+Validation date: 2026-12-25, America/Chicago. Source: `main` at `f910954`, in the
+[test domain](#server-collection-in-a-test-domain). The Worker host runs Windows Server 2022 and reaches the internet without a
+proxy. The portal stayed at `bf3c2d6`.
+
+| Check | Result |
+| --- | --- |
+| Worker installer with `-WhatIf` | `WhatIf`; the old Worker kept running |
+| Worker upgraded to a new folder, with `UpdateBaselinesFromMicrosoft` set to `true` | `Applied` and verified; same service account |
+| First reading of the feed | Saved about 10 seconds after the service started; 262 MB peak memory for the Worker process |
+| Baselines in SQL Server | 14393.9784, 17763.9625 and 26100.34034 added; 20348 changed from the hand-set 6016 to 6019; all released 2026-12-10 |
+| Audit | One event for each of the four, by `system:patch-baseline-feed`; the changed one holds the old revision and date |
+| Baselines page and patch report CSV, signed in as an administrator | The four new baselines; 1 Current, 5 Behind, 2 No recent data |
+| Application log for the first 90 seconds | No warnings or errors; the heartbeat was 4 seconds old when read |
+
+Before the reading, the report had 2 Current and 4 Behind. The server that changed has the update of 8 December, but not the
+extra security update that Microsoft released on 10 December.
+
+Not run: a second reading by the installed Worker, a failed reading there, a connection through a proxy, a month change, a server with
+hotpatches, a collection with this version, going back to the earlier version, and the portal with this version.
+
 ## Patch baselines from Microsoft's update feed
 
 Validation date: 2026-12-25, America/Chicago. Source: `main` at `099a5e6` plus the uncommitted feed change, on Windows 11
