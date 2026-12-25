@@ -19,7 +19,7 @@ Two packages are executable. Both are hash-pinned, ReadOnly, DryRun-only and off
 - **windows.local-host-inventory 1.0.0** reads the approved Worker's own host and has no parameters.
 - **windows.remote-server-inventory 1.0.0** reads one listed server through a restricted endpoint. It signs in with Kerberos as the Worker's service account, and the Worker connects only to domains in its own configuration.
 
-Keep startup migrations, inventory enablement, startup registration, the nightly run and data retention disabled by default. The portal has a dashboard, job list, Workers page, server list with CSV import, collection requests and results, patch baselines and a patch report with a CSV download, a fixed local inventory request, and authorized typed report views. It accepts no commands or scripts and offers no raw-output downloads. Neither package supports Execute, so nothing reaches the approval queue yet.
+Keep startup migrations, inventory enablement, startup registration, the nightly run, the patch baseline feed and data retention disabled by default. The portal has a dashboard, job list, Workers page, server list with CSV import, collection requests and results, patch baselines and a patch report with a CSV download, a fixed local inventory request, and authorized typed report views. It accepts no commands or scripts and offers no raw-output downloads. Neither package supports Execute, so nothing reaches the approval queue yet.
 
 ## Completed work
 

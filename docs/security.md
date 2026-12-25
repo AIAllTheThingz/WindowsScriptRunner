@@ -109,7 +109,7 @@ See [Windows authentication](windows-authentication.md), [authorization matrix](
 ## Remote server collection security
 
 `windows.remote-server-inventory` reads inventory from the servers in the server list. It is off by default. It
-is the only code that connects to another computer besides SQL Server. [ADR 0010](decisions/0010-remote-server-inventory-and-patch-reports.md)
+and the [patch baseline feed](#patch-baseline-feed-security) are the only code that connects to another computer besides SQL Server. [ADR 0010](decisions/0010-remote-server-inventory-and-patch-reports.md)
 holds the design. It ran with real Kerberos, a managed service account and JEA in a [test domain](validation-report.md#server-collection-in-a-test-domain), not in production.
 
 - **No credential.** The Worker signs in as its own Windows service account. The application stores, reads, prompts for and passes on no password. The script allows Kerberos only, so it cannot fall back to NTLM, and it follows no redirection.
@@ -124,6 +124,17 @@ holds the design. It ran with real Kerberos, a managed service account and JEA i
 - **Schedule.** The nightly run is off by default, and only the Worker's protected configuration can turn it on. It uses the same request, checks and limits as an operator's. Its requester and audit actor are `system:server-collection-schedule`, which no portal user can have, because a portal identity always starts with `sid:`. SQL Server allows one run per night, whatever the number of Workers.
 - **Deletion.** Deleting old collections is off by default, and only the Worker's protected configuration can turn it on. A number of days outside 0 to 3650 stops the Worker at startup. Only finished server collections and their jobs are deleted, at most 200 at a time. Open jobs, the latest success and latest attempt of each server, servers, baselines, Local Host Inventory data and audit events are never deleted. Each batch commits together with an audit event that holds counts only. Deletion cannot be undone except from a database backup. The audit events of a deleted job stay and still name its identifier.
 - **Repeated work.** Reading a server twice is harmless, and a saved result cannot be saved again by the same lease.
+
+## Patch baseline feed security
+
+The Worker can set the patch baselines from Microsoft's public security update feed. This is off by default, and only
+the Worker's protected configuration can turn it on. It is the application's only internet connection.
+
+- **One address.** The Worker connects over HTTPS to `api.msrc.microsoft.com`, which is fixed in the code. It follows no redirect. A security test keeps HTTP client code in one file with one address.
+- **Nothing is sent.** A request contains only the year and month. No server names, results or credentials leave the network.
+- **The answer is not trusted.** It may have at most 128 MB. Only a build, a revision and a date are taken from it, as bounded numbers and a date that is not in the future. A document without the expected fields changes nothing.
+- **What a false feed could do.** It could set wrong baselines, so that the patch report shows wrong results. It cannot start a job or change a server.
+- **Audit.** Each added or changed baseline is an audit event with the old values, by `system:patch-baseline-feed`. All changes of one reading commit together.
 
 ## Typed report security
 

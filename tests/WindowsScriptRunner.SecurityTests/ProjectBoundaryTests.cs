@@ -373,6 +373,18 @@ public sealed class ProjectBoundaryTests
     }
 
     [Fact]
+    public void InternetAccessIsConfinedToThePatchBaselineFeed()
+    {
+        var files = ReadSourceFiles()
+            .Where(file => file.Content.Contains("HttpClient", StringComparison.Ordinal))
+            .ToArray();
+
+        var file = Assert.Single(files);
+        Assert.Equal("PatchBaselineFeedService.cs", Path.GetFileName(file.Path));
+        Assert.Equal(1, file.Content.Split("https://", StringSplitOptions.None).Length - 1);
+    }
+
+    [Fact]
     public void NativeInteropIsConfinedToPowerShellBoundaryComponents()
     {
         var files = ReadSourceFiles()
@@ -614,6 +626,7 @@ public sealed class ProjectBoundaryTests
                 nameof(RemoteServerInventoryPackageOptions.NightlyRunTime),
                 nameof(RemoteServerInventoryPackageOptions.RegisterOnStartup),
                 nameof(RemoteServerInventoryPackageOptions.RetentionDays),
+                nameof(RemoteServerInventoryPackageOptions.UpdateBaselinesFromMicrosoft),
             ],
             typeof(RemoteServerInventoryPackageOptions).GetProperties()
                 .Select(property => property.Name)

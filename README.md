@@ -12,7 +12,7 @@ The solution includes:
 - an isolated PowerShell 7 child-process boundary;
 - two reviewed, hash-pinned production packages, `windows.local-host-inventory` and `windows.remote-server-inventory`, both version `1.0.0`;
 - strict Local Host Inventory parsing with immutable typed report persistence;
-- a server list with CSV import, read-only inventory collection from those servers, on request or each night, a patch report that compares each server with a baseline, and deletion of old results; collection, its schedule and the deletion are off by default;
+- a server list with CSV import, read-only inventory collection from those servers, on request or each night, a patch report that compares each server with a baseline, automatic baselines from Microsoft's update feed, and deletion of old results; collection, its schedule, the feed and the deletion are off by default;
 - a Negotiate-protected Razor Pages portal with SID-based authorization, a dashboard, job list, Workers page, server list, collection results, patch report, safe typed inventory views, and trusted approval/rejection workflow; and
 - installers for IIS, the Worker service, SQL migrations, the reviewed packages and the inventory endpoint, plus a prerequisites script for each server role.
 

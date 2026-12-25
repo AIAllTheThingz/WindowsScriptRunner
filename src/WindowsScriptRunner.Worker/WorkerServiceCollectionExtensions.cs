@@ -34,6 +34,10 @@ public static class WorkerServiceCollectionExtensions
         services.AddTransient<RequestNightlyServerCollectionHandler>();
         services.AddTransient<DeleteOldServerCollectionsHandler>();
         services.AddHostedService<ServerCollectionScheduleService>();
+        services.AddTransient<ApplyUpdateFeedHandler>();
+        // Without redirects, the Worker connects to no other address than the one in PatchBaselineFeedService.
+        services.AddSingleton<HttpMessageHandler>(_ => new SocketsHttpHandler { AllowAutoRedirect = false });
+        services.AddHostedService<PatchBaselineFeedService>();
         return services;
     }
 }

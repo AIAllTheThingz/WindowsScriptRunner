@@ -5,6 +5,7 @@ using WindowsScriptRunner.Domain.Auditing;
 using WindowsScriptRunner.Domain.Identifiers;
 using WindowsScriptRunner.Domain.Servers;
 using WindowsScriptRunner.Domain.ValueObjects;
+using WindowsScriptRunner.Reporting;
 
 namespace WindowsScriptRunner.Application.Servers;
 
@@ -71,6 +72,56 @@ public sealed class UpdatePatchBaselineHandler(
         await baselineRepository.UpdateAsync(baseline, cancellationToken);
         await auditWriter.WriteAsync(PatchBaselineAudit.Updated(baseline, before, actor), cancellationToken);
         await unitOfWork.CommitAsync(cancellationToken);
+    }
+}
+
+/// <summary>
+/// Sets the baseline of every Windows build in Microsoft's update feed. Baselines of other builds stay as they are.
+/// </summary>
+public sealed class ApplyUpdateFeedHandler(
+    IPatchBaselineRepository baselineRepository,
+    IAuditWriter auditWriter,
+    IUnitOfWork unitOfWork,
+    IWorkerCoordinationClock coordinationClock)
+{
+    private static readonly UserIdentity Actor = new("system:patch-baseline-feed");
+
+    /// <summary>Returns how many baselines were added or changed.</summary>
+    public async Task<int> HandleAsync(IReadOnlyList<byte[]> months, CancellationToken cancellationToken)
+    {
+        var updates = MicrosoftUpdateFeedParser.FindLatest(months);
+        var now = await coordinationClock.GetUtcNowAsync(cancellationToken);
+        var changed = 0;
+        foreach (var update in updates)
+        {
+            var baseline = await baselineRepository.GetByBuildAsync(update.Build, cancellationToken);
+            if (baseline is null)
+            {
+                baseline = new PatchBaseline(update.Build, update.Revision, update.ReleaseDate, now);
+                await baselineRepository.AddAsync(baseline, cancellationToken);
+                await auditWriter.WriteAsync(PatchBaselineAudit.Added(baseline, Actor), cancellationToken);
+            }
+            else
+            {
+                var before = PatchBaselineAudit.Describe(baseline);
+                if (!baseline.Update(update.Revision, update.ReleaseDate, now))
+                {
+                    continue;
+                }
+
+                await baselineRepository.UpdateAsync(baseline, cancellationToken);
+                await auditWriter.WriteAsync(PatchBaselineAudit.Updated(baseline, before, Actor), cancellationToken);
+            }
+
+            changed++;
+        }
+
+        if (changed > 0)
+        {
+            await unitOfWork.CommitAsync(cancellationToken);
+        }
+
+        return changed;
     }
 }
 

@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.Json;
 using WindowsScriptRunner.Application.Abstractions;
 using WindowsScriptRunner.Application.Exceptions;
 using WindowsScriptRunner.Application.Servers;
@@ -160,6 +162,97 @@ public sealed class PatchReportTests
             },
             _audits.Events[1].Properties.ToDictionary());
     }
+
+    [Fact]
+    public void TheFeedGivesTheNewestSecurityUpdateOfEachWindowsServerBuild()
+    {
+        var june = FeedMonth(
+            ("Windows Server 2022", "Security Update", "10.0.20348.5600", "2026-06-09"),
+            // Published in June, but fixed by the update of July.
+            ("Windows Server 2022", "Security Update", "10.0.20348.5700", "2026-06-25"),
+            ("Windows Server 2019", "Security Update", "10.0.17763.8000", "2026-06-09"));
+        var july = FeedMonth(
+            ("Windows Server 2022", "Security Update", "10.0.20348.5700", "2026-07-14"),
+            ("Windows Server 2022 (Server Core installation)", "Security Update", "10.0.20348.5700", "2026-07-14"),
+            ("Windows Server 2022", "Security Update", "10.0.20348.5600", "2026-07-14"),
+            ("Windows Server 2022", "Servicing Stack Update", "10.0.20348.5900", "2026-07-14"),
+            ("Windows Server 2022", "Security Update", "", "2026-07-14"),
+            ("Windows Server 2022", null, null, "2026-07-14"),
+            ("Windows Server 2025", "Security Update", "10.0.26100.34029", "2026-07-14"),
+            ("Windows Server 2025", "Security Hotpatch Update", "10.0.26100.35000", "2026-07-14"),
+            ("Windows 11 Version 24H2 for x64-based Systems", "Security Update", "10.0.26100.99999", "2026-07-14"),
+            ("Windows Server 2012 R2", "Monthly Rollup", "6.3.9600.23470", "2026-07-14"),
+            ("Windows Server 2012 R2", "Security Update", "6.3.9600.23470", "2026-07-14"));
+
+        Assert.Equal(
+            [
+                new WindowsServerUpdate(17763, 8000, new DateOnly(2026, 6, 9)),
+                new WindowsServerUpdate(20348, 5700, Released),
+                new WindowsServerUpdate(26100, 34029, Released),
+            ],
+            MicrosoftUpdateFeedParser.FindLatest([june, july]).OrderBy(update => update.Build));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("<html></html>")]
+    [InlineData("""{"ProductTree":{"FullProductName":[]},"Vulnerability":null}""")]
+    [InlineData("""{"ProductTree":{"FullProductName":[]},"Vulnerability":[]}""")]
+    [InlineData("""{"ProductTree":{"FullProductName":[]},"Vulnerability":[],"Vulnerability":[]}""")]
+    public async Task AnUnusableFeedChangesNothing(string document)
+    {
+        await Assert.ThrowsAnyAsync<Exception>(() => ApplyFeedAsync(Encoding.UTF8.GetBytes(document)));
+
+        Assert.Empty(_baselines.Items);
+        Assert.Equal(0, _unitOfWork.CommitCount);
+    }
+
+    [Fact]
+    public async Task TheFeedSetsTheBaselinesOfItsBuildsAndAuditsEachChange()
+    {
+        await AddAsync(Build, 5600, new DateOnly(2026, 6, 9));
+        await AddAsync(Build + 1, 1, Released);
+        var month = FeedMonth(
+            ("Windows Server 2022", "Security Update", "10.0.20348.5700", "2026-07-14"),
+            ("Windows Server 2025", "Security Update", "10.0.26100.34029", "2026-07-14"));
+
+        Assert.Equal(2, await ApplyFeedAsync(month));
+        Assert.Equal(0, await ApplyFeedAsync(month));
+
+        Assert.Equal(
+            [(Build, 5700), (Build + 1, 1), (26100, 34029)],
+            _baselines.Items.Select(baseline => (baseline.Build, baseline.Revision)));
+        Assert.Equal(3, _unitOfWork.CommitCount);
+        var changes = _audits.Events.Skip(2).ToArray();
+        Assert.Equal(["PatchBaselineUpdated", "PatchBaselineAdded"], changes.Select(audit => audit.EventType));
+        Assert.All(changes, audit => Assert.Equal("system:patch-baseline-feed", audit.Actor.Value));
+        Assert.Equal("5600", changes[0].Properties["PreviousRevision"]);
+    }
+
+    private Task<int> ApplyFeedAsync(byte[] month) =>
+        new ApplyUpdateFeedHandler(_baselines, _audits, _unitOfWork, _context)
+            .HandleAsync([month], CancellationToken.None);
+
+    /// <summary>One vulnerability for each fix, with some of the many fields that are not read.</summary>
+    private static byte[] FeedMonth(params (string Product, string? SubType, string? FixedBuild, string Date)[] fixes) =>
+        JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            DocumentTitle = new { Value = "Security Updates" },
+            ProductTree = new { FullProductName = fixes.Select((fix, id) => new { ProductID = $"{id}", Value = fix.Product }) },
+            Vulnerability = fixes.Select((fix, id) => new
+            {
+                CVE = $"CVE-2026-{id}",
+                Remediations = new object[]
+                {
+                    new { URL = "https://example.com" },
+                    new { fix.SubType, fix.FixedBuild, ProductID = new[] { $"{id}" } },
+                },
+                // A later correction of the text does not change the release date.
+                RevisionHistory = new[] { new { Date = "2026-07-20T08:00:00" }, new { Date = $"{fix.Date}T08:00:00" } },
+            }),
+        });
 
     private static PatchReportItem Compare(
         DateTimeOffset? collected,
