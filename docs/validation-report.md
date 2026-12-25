@@ -4,6 +4,25 @@ The newest entries come first, followed by the history by phase. Each entry desc
 date and is not updated later. Undated entries are from 2026-07-28. Unless otherwise noted, commands ran from
 the repository root.
 
+## Upgrade to Central Time and a real nightly run in a test domain
+
+Validation dates: 2026-12-24 and 2026-12-25, America/Chicago. Source: `main` at `bf3c2d6`, in the
+[test domain](#server-collection-in-a-test-domain). The servers themselves use Pacific Time.
+
+| Check | Result |
+| --- | --- |
+| Both installers with `-WhatIf` | `WhatIf` |
+| Worker upgraded to a new folder, `NightlyRunUtc` `08:00` replaced by `NightlyRunTime` `02:00` | `Applied` and verified; same service account |
+| Portal upgraded to a new folder | `Applied` and verified; `/health/live` and `/health/ready` answer 200, the start page without sign-in 401 |
+| Seven portal pages and the CSV download, signed in as an administrator | Central Time in all of them, no UTC time |
+| Nightly run on 2026-12-25 | Started once, at 02:00:38 Central Time, and collected within about 30 seconds |
+| Results of its 8 listed servers | 6 collected; the domain controller and the invented name failed as planned |
+| Patch report after the run | 2 Current, 4 Behind, 2 No recent data |
+| Worker from the upgrade until 08:20 the next morning | No restart, no warnings or errors in the Application log |
+
+Not run: a night on which the clock changes, data retention, more than one Worker, going back to the earlier version, and the new
+pages in a browser; a script read them.
+
 ## Central Time in the schedule and the portal
 
 Validation date: 2026-12-24, America/Chicago. Source: `main` at `c665cd9` plus the change to local time. The nightly start time,
