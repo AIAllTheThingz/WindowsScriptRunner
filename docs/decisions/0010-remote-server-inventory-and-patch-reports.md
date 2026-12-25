@@ -1,6 +1,6 @@
 # ADR 0010: Server inventory and patch-level reports from remote servers
 
-- Status: Accepted 2026-12-21. All four parts are built. Collection passed in a test domain on 2026-12-24; the nightly schedule and data retention have not run there.
+- Status: Accepted 2026-12-21. All four parts are built. Collection passed in a test domain on 2026-12-24 and the nightly schedule on 2026-12-25; data retention has not run there.
 - Date: 2026-12-21
 
 ## Context

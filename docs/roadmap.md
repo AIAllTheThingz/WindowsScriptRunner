@@ -23,7 +23,7 @@ Step 4 is delivered in four pull requests:
 | 1 | Server list with CSV import and audit | Complete ([PR #25](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/25)) |
 | 2 | Read-only collection through a restricted endpoint on each server | Complete ([PR #28](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/28)); passed in a test domain, off by default until the pilot |
 | 3 | Patch report: baselines, report page, and CSV download | Complete ([PR #29](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/29)) |
-| 4 | Nightly schedule and data retention | Complete ([PR #30](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/30)); both off by default; the schedule passed in a test domain, retention has not run with real servers |
+| 4 | Nightly schedule and data retention | Complete ([PR #30](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/30)); both off by default; the schedule passed a real night in a test domain, retention has not run with real servers |
 
 [`Install-ServerPrerequisites.ps1`](../PSScripts/Install-ServerPrerequisites.ps1) ([PR #26](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/26),
 [PR #27](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/27)) prepares servers for the test domain and later deployments.
