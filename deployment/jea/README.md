@@ -5,7 +5,9 @@
 Built for step 4 of the [roadmap](../../docs/roadmap.md). On 2026-12-24 it passed in a test domain on six
 Windows Server 2022 servers, with Kerberos, a managed service account and Just Enough Administration (JEA). See
 the [validation report](../../docs/validation-report.md#server-collection-in-a-test-domain). A signed module passed there on the same day, with a
-self-signed test certificate. Other Windows versions and a server that waits for a restart are **NotRun**. Run a pilot of about 10 servers before wider use.
+self-signed test certificate. Its [pilot](../../docs/validation-report.md#pilot-with-10-listed-servers-in-a-test-domain) passed
+there on 2026-12-26: 8 servers were collected, and 2 more list entries failed as planned. Other Windows versions and
+a server that waits for a restart are **NotRun**. In production, start with about 10 servers before wider use.
 
 ## What it installs
 
@@ -110,8 +112,9 @@ date, last start and pending restart.
 
 ## Collect every night and delete old results
 
-Both are off by default. After the pilot, set these values in the protected configuration of every Worker that has the
-package enabled, use the same values on each, and restart the Worker service:
+Both are off by default, and deletion has not run with real servers yet. In production, turn them on only after
+collection works on the first servers there. Set these values in the protected configuration of every Worker that has
+the package enabled, use the same values on each, and restart the Worker service:
 
 | Setting | Value |
 | --- | --- |

@@ -4,11 +4,11 @@
 
 **Direction:** grow this into a tool for the team and about 800 servers, with a server inventory, remote targets and patch-level reports. Work proceeds in four steps. The first three are complete: the test environment, hardened installers and the portal pages. Step 4 is remote inventory and patch reporting. Its four parts are merged: the server list, collection, the patch report, and the nightly schedule with data retention. The [roadmap](docs/roadmap.md#direction) tracks them.
 
-**Next development action:** settle the open points in [ADR 0010](docs/decisions/0010-remote-server-inventory-and-patch-reports.md), then prepare the pilot of about 10 servers. Collection [passed in the test domain](docs/validation-report.md#server-collection-in-a-test-domain) on 24 December 2026 with real Kerberos, a managed service account and the endpoint.
+**Next development action:** settle the last open point in [ADR 0010](docs/decisions/0010-remote-server-inventory-and-patch-reports.md), which forests trust the Worker's forest. The [pilot](docs/validation-report.md#pilot-with-10-listed-servers-in-a-test-domain) passed in the test domain on 26 December 2026: 8 servers were collected, and 2 more list entries failed as planned. Collection [passed in the test domain](docs/validation-report.md#server-collection-in-a-test-domain) on 24 December 2026 with real Kerberos, a managed service account and the endpoint.
 
-**Production is still blocked at Phase 9B.** Development continues in parallel. The next production action is for the release owner to open a protected change record, identify the representative Windows Server/IIS and SQL Server environment, and secure named owners and a maintenance window. Production approval, pilot and release are outstanding.
+**Production is still blocked at Phase 9B.** Development continues in parallel. The next production action is for the release owner to open a protected change record, identify the representative Windows Server/IIS and SQL Server environment, and secure named owners and a maintenance window. Production approval, the Phase 10 pilot and release are outstanding.
 
-Use the [roadmap](docs/roadmap.md) for scope and sequencing and the [deployment runbook](docs/phase-9-deployment.md) for the acceptance record and exact procedures. Update the roadmap when scope or milestone status changes. This handoff records the state at the commit above.
+Use the [roadmap](docs/roadmap.md) for scope and sequencing and the [deployment runbook](docs/phase-9-deployment.md) for the acceptance record and exact procedures. Update the roadmap when scope or milestone status changes. This handoff records the state at the commit above, except the next action and the open items for remote targets, which are from 26 December 2026.
 
 ## What ships together
 
@@ -101,10 +101,11 @@ Record each outcome, evidence location, reviewer and date against the same relea
 Remote targets, the server inventory and the patch-level report are scheduled as step 4 of the [roadmap](docs/roadmap.md#direction). [ADR 0010](docs/decisions/0010-remote-server-inventory-and-patch-reports.md) holds the accepted design, including how credentials are handled. What remains, in order:
 
 - [x] [Validate the endpoint](deployment/jea/README.md) in the test domain. Passed on 24 December 2026, also with a signed module.
-- [ ] Settle the open points in ADR 0010, then run a pilot of about 10 servers.
+- [x] Run a pilot of about 10 servers. [Passed](docs/validation-report.md#pilot-with-10-listed-servers-in-a-test-domain) in the test domain on 26 December 2026, not in production.
+- [ ] Settle the last open point in ADR 0010: which forests trust the Worker's forest.
 - [x] Merge the patch report, [PR #29](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/29).
 - [x] Merge the nightly schedule and data retention, [PR #30](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/30).
-- [ ] Turn them on after the pilot: 02:00 Central Time and 90 days are approved.
+- [ ] Turn both on in production after collection works on the first servers there: 02:00 Central Time and 90 days are approved. Data retention has not run with real servers yet.
 
 Other reviewed local ReadOnly packages, discovery beyond the compiled allowlist, further typed report families and side-effecting automation are unscheduled. Each needs separate design, threat analysis, authorization, failure recovery, tests and approval. Arbitrary script upload and command execution are outside the product plan.
 
