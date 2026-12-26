@@ -1,6 +1,6 @@
 # ADR 0010: Server inventory and patch-level reports from remote servers
 
-- Status: Accepted 2026-12-21. All four parts are built. Collection passed in a test domain on 2026-12-24 and the nightly schedule on 2026-12-25; data retention has not run there.
+- Status: Accepted 2026-12-21. All four parts are built. In a test domain, collection passed on 2026-12-24, the nightly schedule on 2026-12-25 and the pilot on 2026-12-26; data retention has not run there.
 - Date: 2026-12-21
 
 ## Context
@@ -155,12 +155,13 @@ made there, and gets its own security review.
   automated tests that need no remote server.
 - Real Kerberos, gMSA and JEA behavior needs a small Active Directory lab: a domain controller, one
   Worker host and two member servers. The development computer is not in a domain, so it cannot prove
-  this. Collection stays off by default until it passes there, then in a pilot of about 10 servers.
+  this. It is tested there first, then in a pilot of about 10 servers. Collection stays off by default.
 
 ## Open points
 
 The credential approach, a gMSA with a JEA endpoint on each server, is approved. The other points were answered on
-2026-12-25. Still open: which forests trust the Worker's forest, and which servers are in the pilot.
+2026-12-25. Still open: which forests trust the Worker's forest. The pilot used the test
+domain instead of production servers and [passed on 2026-12-26](../validation-report.md#pilot-with-10-listed-servers-in-a-test-domain).
 
 | Question | Answer |
 | --- | --- |

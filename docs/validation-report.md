@@ -4,6 +4,37 @@ The newest entries come first, followed by the history by phase. Each entry desc
 date and is not updated later. Undated entries are from 2026-07-28. Unless otherwise noted, commands ran from
 the repository root.
 
+## Pilot with 10 listed servers in a test domain
+
+Validation dates: 2026-12-25 and 2026-12-26, America/Chicago. Source: the Worker from `main` at `f910954` and the portal at
+`bf3c2d6`, in the [test domain](#server-collection-in-a-test-domain). This is the pilot of about 10 servers from
+[ADR 0010](decisions/0010-remote-server-inventory-and-patch-reports.md). It ran in the test domain, not in production.
+
+The server list had 10 entries: eight servers with the endpoint, two of them new, and two entries that fail on purpose, a domain
+controller and an invented name. All servers run Windows Server 2022.
+
+| Check | Result |
+| --- | --- |
+| Endpoint on the two new servers, from `main` at `13d2454`, with `-AllowUnsignedModule` | Registered on both; only the Worker's service account may connect; the module files are the same as in the repository |
+| The two new servers imported from a CSV file | 2 added |
+| Collection requested in the portal on 2026-12-25 | 8 collected; the domain controller and the invented name failed as planned; about 30 seconds |
+| Nightly run on 2026-12-26 | Started once, at 02:00:33 Central Time; the same 8 collected and the same 2 failed; 16 seconds |
+| Patch report after each of the two | 3 Current, 5 Behind, 2 No recent data |
+| Worker from its upgrade on 2026-12-25 at 11:32 until 08:15 the next morning | No restart, no warnings or errors from the Worker in the Application log |
+
+Also seen:
+
+- On one new server, Windows refused the registration script as "not digitally signed" when it was started as a separate process. In a
+  remote session the same script ran there both before that, with `-WhatIf`, and within half a minute after it. On the other new server
+  the separate process worked. The [rehearsal](#rehearsal-of-the-current-version-in-a-test-domain) had the same message; the cause is
+  still not known.
+- Both new servers are copies of a virtual machine that had not been generalized, so they first had the same machine ID as the Worker's
+  host. Sysprep gave them their own before the endpoint was installed.
+
+Not run: data retention with real servers, a night on which the clock changes, more than one Worker, Windows Server versions other
+than 2022, a server that waits for a restart, the signed module on the two new servers, the firewalls and Group Policy of a production
+network, servers in another forest, and the portal at `f910954`.
+
 ## Patch baseline feed on an installed Worker in a test domain
 
 Validation date: 2026-12-25, America/Chicago. Source: `main` at `f910954`, in the

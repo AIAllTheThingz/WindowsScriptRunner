@@ -14,16 +14,16 @@ reports. Development proceeds in this order, one pull request per change:
 | 1 | Accepted one-command test environment with an opt-in end-to-end inventory job; Pester in CI | Complete ([PR #19](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/19), [PR #21](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/21)) |
 | 2 | Installers that lock down their directories and are covered by tests | Complete ([PR #22](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/22)) |
 | 3 | Portal job list, Workers page, and dashboard | Complete ([PR #23](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/23)) |
-| 4 | Server inventory and patch-level report against remote servers | Complete, off by default; the pilot of about 10 servers in [ADR 0010](decisions/0010-remote-server-inventory-and-patch-reports.md) comes next |
+| 4 | Server inventory and patch-level report against remote servers | Complete, off by default; the pilot of about 10 servers in [ADR 0010](decisions/0010-remote-server-inventory-and-patch-reports.md) [passed in a test domain](validation-report.md#pilot-with-10-listed-servers-in-a-test-domain), not in production; next is the last open point there, which forests trust the Worker's forest |
 
 Step 4 is delivered in five pull requests:
 
 | Part | Outcome | Status |
 | --- | --- | --- |
 | 1 | Server list with CSV import and audit | Complete ([PR #25](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/25)) |
-| 2 | Read-only collection through a restricted endpoint on each server | Complete ([PR #28](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/28)); passed in a test domain, off by default until the pilot |
+| 2 | Read-only collection through a restricted endpoint on each server | Complete ([PR #28](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/28)); passed in a test domain, also in the pilot; off by default |
 | 3 | Patch report: baselines, report page, and CSV download | Complete ([PR #29](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/29)) |
-| 4 | Nightly schedule and data retention | Complete ([PR #30](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/30)); both off by default; the schedule passed a real night in a test domain, retention has not run with real servers |
+| 4 | Nightly schedule and data retention | Complete ([PR #30](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/30)); both off by default; the schedule passed two real nights in a test domain, retention has not run with real servers |
 | 5 | Patch baselines from Microsoft's update feed | Complete ([PR #38](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/38)); off by default; an installed Worker read the feed once in a test domain |
 
 [`Install-ServerPrerequisites.ps1`](../PSScripts/Install-ServerPrerequisites.ps1) ([PR #26](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/26),
@@ -37,8 +37,9 @@ each production release must validate the capabilities it contains.
 Windows Script Runner supports two reviewed, hash-pinned, ReadOnly/DryRun automation packages.
 `windows.local-host-inventory` version `1.0.0` reads the Worker's own host.
 `windows.remote-server-inventory` version `1.0.0` reads the servers in the server list. Both are off by
-default. The remote one passed in a test domain on 2026-12-24; a pilot of about 10 servers comes before wider
-use. The application still holds no credential.
+default. The remote one passed in a test domain on 2026-12-24, and its pilot passed there on 2026-12-26:
+8 servers were collected, and 2 more list entries failed as planned. It has not run in production. The application still
+holds no credential.
 
 Status meanings:
 
@@ -136,7 +137,8 @@ Pilot only the existing Local Host Inventory package on an explicit operational 
 hosts and users. Keep the package local-only, parameterless, ReadOnly, and DryRun-only. Monitor job success,
 lease recovery, execution bounds, authorization denials, report availability, audit records, alerts,
 and support procedures through an approved observation window. The pilot of about 10 servers for remote
-collection is a separate gate in [ADR 0010](decisions/0010-remote-server-inventory-and-patch-reports.md).
+collection is a separate gate in [ADR 0010](decisions/0010-remote-server-inventory-and-patch-reports.md); it passed in a test
+domain on 2026-12-26.
 
 Exit gate:
 
