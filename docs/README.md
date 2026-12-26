@@ -52,6 +52,7 @@ These pages describe the repository as it exists now: the portal, the Worker, th
 8. [Typed durable inventory reporting](decisions/0008-typed-durable-inventory-reporting.md)
 9. [Windows SID identity and trusted approval evidence](decisions/0009-windows-sid-identity-and-trusted-approval-evidence.md)
 10. [Server inventory and patch-level reports from remote servers](decisions/0010-remote-server-inventory-and-patch-reports.md)
+11. [Watch a service on one server and start it on a second one](decisions/0011-watch-one-service-and-start-another.md)
 
 ## Projects
 

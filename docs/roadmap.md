@@ -15,6 +15,7 @@ reports. Development proceeds in this order, one pull request per change:
 | 2 | Installers that lock down their directories and are covered by tests | Complete ([PR #22](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/22)) |
 | 3 | Portal job list, Workers page, and dashboard | Complete ([PR #23](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/23)) |
 | 4 | Server inventory and patch-level report against remote servers | Complete, off by default; the pilot of about 10 servers in [ADR 0010](decisions/0010-remote-server-inventory-and-patch-reports.md) [passed in a test domain](validation-report.md#pilot-with-10-listed-servers-in-a-test-domain), not in production; next is the last open point there, which forests trust the Worker's forest |
+| 5 | Watch one dummy service in the test domain and start it on a second server; the first change that the application makes to a server | Planned; design accepted in [ADR 0011](decisions/0011-watch-one-service-and-start-another.md); its first test needs its own approval and comes before any code |
 
 Step 4 is delivered in five pull requests:
 
@@ -170,7 +171,7 @@ These items are deliberately outside Phases 9–11:
 1. Additional reviewed local ReadOnly packages.
 2. Package lifecycle and discovery beyond the compiled allowlist.
 3. Typed report families beyond the patch-level report.
-4. Side-effecting automation, including installing patches.
+4. Side-effecting automation beyond step 5, including installing patches.
 
 Each item requires its own scoped design, threat analysis, authorization model, failure and recovery
 behavior, tests, and approval before it can enter the execution roadmap. Arbitrary script upload or
