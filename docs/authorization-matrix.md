@@ -13,7 +13,7 @@ Authorization is based on authenticated Windows token SIDs and configured group 
 | `WindowsScriptRunner.Approver` | Approver or Administrator |
 | `WindowsScriptRunner.Administrator` | Administrator |
 
-Only static assets and the three health endpoints opt out of the fallback policy. `WindowsScriptRunner.Administrator` protects `/Administration` and the server list and patch baselines below it.
+Only static assets and the three health endpoints opt out of the fallback policy. `WindowsScriptRunner.Administrator` protects `/Administration` and the server list, patch baselines and service watch below it.
 
 The capabilities come from the `WindowsAuthorization` group SIDs. See [Windows authentication](windows-authentication.md#group-configuration).
 
@@ -35,12 +35,13 @@ The review and decision requirements deliberately do not treat a group as eviden
 |---|---|
 | `GET /Account/SignOut` | Authenticated; displays safe Windows-session sign-out guidance. |
 | `GET /AccessDenied` | Authenticated; returns 403 guidance. |
-| `GET /Administration` | Administrator policy; links to the server list and the patch baselines. |
+| `GET /Administration` | Administrator policy; links to the server list, the patch baselines and the service watch. |
 | `GET /Administration/Servers` | Administrator policy; searches and pages through the server list. |
 | `GET` and `POST /Administration/Servers/Edit/{serverId:guid?}` | Administrator policy; POST adds or changes one server with antiforgery, an audit event, and a conflict when the server changed since it was opened. |
 | `GET` and `POST /Administration/Servers/Import` | Administrator policy; POST adds and changes up to 2,000 servers from a CSV file of at most 1 MB, all or nothing, with antiforgery and one audit event per change. |
 | `GET /Administration/PatchBaselines` | Administrator policy; lists the patch baselines. |
 | `GET` and `POST /Administration/PatchBaselines/Edit/{existingBuild:int?}` | Administrator policy; POST adds or changes one baseline with antiforgery, an audit event, and a conflict when the baseline changed since it was opened. |
+| `GET` and `POST /Administration/ServiceWatch` | Administrator policy; shows the rule, the last check and the last new start. POST saves the two servers of the rule with antiforgery, an audit event, and a conflict when the rule changed since it was opened. It starts nothing. |
 | `GET /Jobs/Details/{jobId:guid}` | Authenticated plus View job resource requirement. |
 | `GET /` | Authenticated; counts and lists only jobs the user may view. Worker counts require `WindowsScriptRunner.WorkerReader`. |
 | `GET /Workers` | `WindowsScriptRunner.WorkerReader`; lists at most 100 Workers with heartbeat state. |

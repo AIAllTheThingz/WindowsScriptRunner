@@ -558,6 +558,53 @@ internal sealed class PatchBaselineConfiguration : IEntityTypeConfiguration<Patc
     }
 }
 
+internal sealed class ServiceWatchConfiguration : IEntityTypeConfiguration<ServiceWatchEntity>
+{
+    public void Configure(EntityTypeBuilder<ServiceWatchEntity> builder)
+    {
+        builder.ToTable(
+            "ServiceWatch",
+            "wsr",
+            table =>
+            {
+                table.HasCheckConstraint("CK_ServiceWatch_OnlyRow", "[Id] = 1");
+                table.HasCheckConstraint("CK_ServiceWatch_Servers", "[WatchedServerId] <> [SecondServerId]");
+                table.HasCheckConstraint(
+                    "CK_ServiceWatch_LastCheck",
+                    "([LastCheckUtc] IS NULL AND [LastResult] IS NULL AND [LastAnsweredUtc] IS NULL AND " +
+                    "[LastProcessCreatedUtc] IS NULL AND [LastStartSeenUtc] IS NULL) OR " +
+                    "([LastCheckUtc] IS NOT NULL AND [LastResult] IS NOT NULL AND " +
+                    "[LastResult] COLLATE Latin1_General_100_BIN2 IN ('Running','Stopped','Unknown','Unreachable'," +
+                    "'AccessDenied','InvalidAnswer','EndpointMissing','Blocked','Failed'))");
+                table.HasCheckConstraint(
+                    "CK_ServiceWatch_LastStart",
+                    "([LastStartSeenUtc] IS NULL AND [LastStartDecision] IS NULL) OR " +
+                    "([LastStartSeenUtc] IS NOT NULL AND [LastProcessCreatedUtc] IS NOT NULL AND " +
+                    "[LastStartDecision] IS NOT NULL AND " +
+                    "[LastStartDecision] COLLATE Latin1_General_100_BIN2 IN ('OnlyWatched','TooLate'))");
+            });
+        builder.HasKey(entity => entity.Id);
+        builder.Property(entity => entity.Id).ValueGeneratedNever();
+        builder.Property(entity => entity.SavedBy).HasMaxLength(256).IsRequired();
+        builder.Property(entity => entity.UpdatedUtc).HasColumnType("datetimeoffset(7)");
+        builder.Property(entity => entity.LastCheckUtc).HasColumnType("datetimeoffset(7)");
+        builder.Property(entity => entity.LastResult).HasMaxLength(32);
+        builder.Property(entity => entity.LastAnsweredUtc).HasColumnType("datetimeoffset(7)");
+        builder.Property(entity => entity.LastProcessCreatedUtc).HasColumnType("datetimeoffset(7)");
+        builder.Property(entity => entity.LastStartSeenUtc).HasColumnType("datetimeoffset(7)");
+        builder.Property(entity => entity.LastStartDecision).HasMaxLength(32);
+        builder.Property(entity => entity.RowVersion).IsRowVersion().IsConcurrencyToken();
+        builder.HasOne<ServerEntity>()
+            .WithMany()
+            .HasForeignKey(entity => entity.WatchedServerId)
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<ServerEntity>()
+            .WithMany()
+            .HasForeignKey(entity => entity.SecondServerId)
+            .OnDelete(DeleteBehavior.NoAction);
+    }
+}
+
 internal sealed class WorkerCapabilityConfiguration : IEntityTypeConfiguration<WorkerCapabilityEntity>
 {
     public void Configure(EntityTypeBuilder<WorkerCapabilityEntity> builder)

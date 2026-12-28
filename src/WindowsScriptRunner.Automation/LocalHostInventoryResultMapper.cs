@@ -1,5 +1,6 @@
 using WindowsScriptRunner.Domain;
 using WindowsScriptRunner.PowerShell;
+using WindowsScriptRunner.Reporting;
 
 namespace WindowsScriptRunner.Automation;
 
@@ -26,4 +27,16 @@ internal static class LocalHostInventoryResultMapper
                 "The PowerShell result contains an unsupported termination reason."),
         };
     }
+
+    internal static LocalHostInventoryProcessResult ToReportingResult(PowerShellExecutionResult result) =>
+        new(
+            result.ExecutionId.Value,
+            result.StartedUtc,
+            result.CompletedUtc,
+            result.ExitCode,
+            result.StandardOutput,
+            result.StandardError,
+            result.StandardOutputTruncated,
+            result.StandardErrorTruncated,
+            result.TerminationReason == PowerShellTerminationReason.Exited);
 }

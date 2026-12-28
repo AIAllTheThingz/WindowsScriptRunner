@@ -31,6 +31,7 @@ public sealed class MigrationTests
         "ScriptVersions",
         "ServerCollections",
         "Servers",
+        "ServiceWatch",
         "WorkerCapabilities",
         "WorkerNodes",
     ];
@@ -108,6 +109,7 @@ public sealed class MigrationTests
                 OBJECT_ID(N'[wsr].[PatchBaselines]'),
                 OBJECT_ID(N'[wsr].[ScriptDefinitions]'),
                 OBJECT_ID(N'[wsr].[Servers]'),
+                OBJECT_ID(N'[wsr].[ServiceWatch]'),
                 OBJECT_ID(N'[wsr].[WorkerNodes]'),
                 OBJECT_ID(N'[wsr].[CredentialReferences]')
             )
@@ -158,7 +160,7 @@ public sealed class MigrationTests
               AND [name] = N'CK_Jobs_AcceptedDryRunEvidence'
             """).SingleAsync();
 
-        Assert.Equal(7, appliedBefore.Count());
+        Assert.Equal(8, appliedBefore.Count());
         Assert.Equal(appliedBefore, appliedAfter);
         Assert.Equal(ExpectedTables, tables);
         Assert.Equal("wsr", historySchema);
@@ -173,7 +175,7 @@ public sealed class MigrationTests
             "([StartedUtc] IS NOT NULL AND [CompletedUtc] IS NULL)",
             filteredIndex);
         Assert.Equal(
-            ["CredentialReferences", "JobLeases", "Jobs", "PatchBaselines", "ScriptDefinitions", "Servers", "WorkerNodes"],
+            ["CredentialReferences", "JobLeases", "Jobs", "PatchBaselines", "ScriptDefinitions", "Servers", "ServiceWatch", "WorkerNodes"],
             rowVersionTables);
         Assert.Equal(1, ownedCascadeCount);
         Assert.Equal(1, scriptNoActionCount);
@@ -211,7 +213,7 @@ public sealed class MigrationTests
         await database.ApplySqlScriptAsync(script);
 
         await using var restoredContext = database.CreateContext();
-        Assert.Equal(7, (await restoredContext.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(8, (await restoredContext.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Equal(
             ExpectedTables,
             await restoredContext.Database.SqlQueryRaw<string>(
@@ -473,7 +475,7 @@ public sealed class MigrationTests
                     auditEventId).SingleAsync());
 
             await migrator.MigrateAsync();
-            Assert.Equal(7, (await context.Database.GetAppliedMigrationsAsync()).Count());
+            Assert.Equal(8, (await context.Database.GetAppliedMigrationsAsync()).Count());
         }
     }
 }

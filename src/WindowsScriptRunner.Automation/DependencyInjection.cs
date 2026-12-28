@@ -1,7 +1,9 @@
 using System.Globalization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using WindowsScriptRunner.Application.Abstractions;
 using WindowsScriptRunner.Application.Queue;
+using WindowsScriptRunner.Application.Servers;
 using WindowsScriptRunner.Domain.Exceptions;
 using WindowsScriptRunner.Domain.ValueObjects;
 using WindowsScriptRunner.PowerShell;
@@ -60,6 +62,8 @@ public static class DependencyInjection
             EnsureDomainSuffixes(remoteSection);
             services.AddSingleton<IJobWorkHandler, RemoteServerInventoryJobWorkHandler>();
             services.AddHostedService<RemoteServerInventoryPackageStartupService>();
+            services.AddSingleton<IWatchedServiceReader, WatchedServiceReader>();
+            services.AddTransient<CheckServiceWatchHandler>();
         }
 
         return services;

@@ -266,6 +266,25 @@ internal sealed class PatchBaselineEntity
     public byte[] RowVersion { get; set; } = [];
 }
 
+internal sealed class ServiceWatchEntity
+{
+    /// <summary>The key of the only row the table can hold.</summary>
+    public const byte OnlyId = 1;
+
+    public byte Id { get; set; }
+    public Guid WatchedServerId { get; set; }
+    public Guid SecondServerId { get; set; }
+    public string SavedBy { get; set; } = string.Empty;
+    public DateTimeOffset UpdatedUtc { get; set; }
+    public DateTimeOffset? LastCheckUtc { get; set; }
+    public string? LastResult { get; set; }
+    public DateTimeOffset? LastAnsweredUtc { get; set; }
+    public DateTimeOffset? LastProcessCreatedUtc { get; set; }
+    public DateTimeOffset? LastStartSeenUtc { get; set; }
+    public string? LastStartDecision { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
 internal sealed class CredentialReferenceEntity
 {
     public Guid Id { get; set; }

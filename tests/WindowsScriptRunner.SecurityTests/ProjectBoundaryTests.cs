@@ -13,6 +13,7 @@ using WindowsScriptRunner.Domain.Exceptions;
 using WindowsScriptRunner.Domain.Identifiers;
 using WindowsScriptRunner.Domain.Jobs;
 using WindowsScriptRunner.Domain.Scripts;
+using WindowsScriptRunner.Domain.Servers;
 using WindowsScriptRunner.Domain.ValueObjects;
 using WindowsScriptRunner.PowerShell;
 using WindowsScriptRunner.Reporting;
@@ -627,6 +628,7 @@ public sealed class ProjectBoundaryTests
                 nameof(RemoteServerInventoryPackageOptions.RegisterOnStartup),
                 nameof(RemoteServerInventoryPackageOptions.RetentionDays),
                 nameof(RemoteServerInventoryPackageOptions.UpdateBaselinesFromMicrosoft),
+                nameof(RemoteServerInventoryPackageOptions.WatchService),
             ],
             typeof(RemoteServerInventoryPackageOptions).GetProperties()
                 .Select(property => property.Name)
@@ -663,9 +665,22 @@ public sealed class ProjectBoundaryTests
                     "B85B29BBFC04DFB9C85F3FCC391E58C1EA0EF8AEEDDCB5B796D8968B3729C368",
                 ["Collect-RemoteServerInventory.ps1"] =
                     RemoteServerInventoryPackage.Sha256.ToUpperInvariant(),
+                ["Read-WatchedService.ps1"] =
+                    "282CF67E1CC401870D4BE46BAE4BA645E5F1E43421899CE5395189936325D9C8",
             },
             scripts);
     }
+
+    [Theory]
+    [InlineData("PSScripts/Install-WsrDummyService.ps1", "$name = '{0}'")]
+    [InlineData("PSScripts/Install-WsrDummyService.ps1", "ServiceName = \"{0}\";")]
+    [InlineData("deployment/jea/Register-WsrInventoryEndpoint.ps1", "Name='{0}'")]
+    [InlineData("deployment/jea/WindowsScriptRunner.ServiceWatch/WindowsScriptRunner.ServiceWatch.psm1", "$serviceName = '{0}'")]
+    public void EveryPartWatchesTheSameService(string path, string text) =>
+        Assert.Contains(
+            text.Replace("{0}", ServiceWatch.ServiceName, StringComparison.Ordinal),
+            File.ReadAllText(Path.Combine(FindRepositoryRoot(), path)),
+            StringComparison.Ordinal);
 
     [Fact]
     public void AutomationDoesNotConstructProcessesOrConsumeMutableArtifactMetadata()

@@ -22,7 +22,7 @@ dotnet ef migrations has-pending-model-changes `
   --startup-project .\src\WindowsScriptRunner.Infrastructure\WindowsScriptRunner.Infrastructure.csproj
 ```
 
-The history holds seven migrations: `InitialSqlServerPersistence`, `AddWorkerQueueLeases`, `AddDurableLocalHostInventoryReports`, `AddTrustedDryRunApprovalEvidence`, `AddServers`, `AddServerCollections`, and `AddPatchBaselines`. Generate the deployment artifact at `artifacts/sql/WindowsScriptRunner-idempotent.sql`. The repository policy ignores generated `artifacts/`, so the SQL file is intentionally not committed. Tests generate the same idempotent SQL from the migration assembly, apply it twice to real SQL Server, and verify that it contains no environment-specific connection string or credential.
+The history holds eight migrations: `InitialSqlServerPersistence`, `AddWorkerQueueLeases`, `AddDurableLocalHostInventoryReports`, `AddTrustedDryRunApprovalEvidence`, `AddServers`, `AddServerCollections`, `AddPatchBaselines`, and `AddServiceWatch`. Generate the deployment artifact at `artifacts/sql/WindowsScriptRunner-idempotent.sql`. The repository policy ignores generated `artifacts/`, so the SQL file is intentionally not committed. Tests generate the same idempotent SQL from the migration assembly, apply it twice to real SQL Server, and verify that it contains no environment-specific connection string or credential.
 
 Create a migration only after the EF model is stable:
 
@@ -89,3 +89,7 @@ Applying the migration does not backfill accepted DryRun evidence. To avoid fabr
 ## Patch baseline migration
 
 `20261224140440_AddPatchBaselines` creates `wsr.PatchBaselines`. It changes no existing table and copies no data. The down migration drops the table and therefore every baseline; the audit events remain.
+
+## Service watch migration
+
+`20261228135343_AddServiceWatch` creates `wsr.ServiceWatch`, which can hold one row. It changes no existing table and copies no data. The down migration drops the table and therefore the rule and what its last checks found; the audit events remain. A server that the rule names cannot be deleted from `wsr.Servers`.

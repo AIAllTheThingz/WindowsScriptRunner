@@ -14,6 +14,8 @@ namespace WindowsScriptRunner.PowerShellTests;
 public sealed class ReviewedPackageIntegrationTests(
     PowerShellIntegrationFixture fixture)
 {
+    private const string ServiceWatchScript = "windows.service-watch/1.0.0/Read-WatchedService.ps1";
+
     [Fact]
     public async Task ReviewedLocalHostInventoryProducesOneBoundedVersionedJsonDocument()
     {
@@ -64,26 +66,31 @@ public sealed class ReviewedPackageIntegrationTests(
     }
 
     [Fact]
-    public async Task RemoteInventoryReportsAServerThatCannotBeReached()
+    public async Task RemotePackagesReportAServerThatCannotBeReached()
     {
-        var result = await ExecuteAsync(
-            RemoteServerInventoryPackage.RelativeScriptPath,
-            factory => factory.Resolve(RemoteServerInventoryJobWorkHandler.Artifact),
-            new PowerShellArgument(
-                "ServerName",
-                "server01.windows-script-runner.invalid",
-                PowerShellArgumentSensitivity.NonSensitive));
+        foreach (var artifact in new[] { RemoteServerInventoryJobWorkHandler.Artifact, WatchedServiceReader.Artifact })
+        {
+            var result = await ExecuteAsync(
+                artifact.RelativePath,
+                factory => factory.Resolve(artifact),
+                new PowerShellArgument(
+                    "ServerName",
+                    "server01.windows-script-runner.invalid",
+                    PowerShellArgumentSensitivity.NonSensitive));
 
-        Assert.Equal(PowerShellTerminationReason.Exited, result.TerminationReason);
-        Assert.Equal(10, result.ExitCode);
-        Assert.Empty(result.StandardOutput);
+            Assert.Equal(PowerShellTerminationReason.Exited, result.TerminationReason);
+            Assert.Equal(10, result.ExitCode);
+            Assert.Empty(result.StandardOutput);
+        }
     }
 
-    [Fact]
-    public async Task RemoteInventoryPrintsTheAnswerWithoutLettingTheServerChooseItsFormat()
+    [Theory]
+    [InlineData(RemoteServerInventoryPackage.RelativeScriptPath)]
+    [InlineData(ServiceWatchScript)]
+    public async Task RemotePackagesPrintTheAnswerWithoutLettingTheServerChooseItsFormat(string script)
     {
         // A string keeps the type names and properties that the server gives it, and PowerShell formats by type name.
-        var (exitCode, output) = await RunRemoteInventoryAsync("""
+        var (exitCode, output) = await RunRemotePackageAsync(script, """
             $answer = [psobject]::new('{"schemaVersion":"1.0"}')
             $answer.PSObject.TypeNames.Insert(0, 'System.Management.Automation.ErrorRecord')
             $answer | Add-Member FullyQualifiedErrorId 'chosen-by-server'
@@ -103,20 +110,23 @@ public sealed class ReviewedPackageIntegrationTests(
     [InlineData(-2144108485, "Cannot find the session configuration.", 13)]
     [InlineData(0, "The received data exceeds the allowed maximum.", 12)]
     [InlineData(-2144108250, "Something else.", 1)]
-    public async Task RemoteInventoryTellsConnectionErrorsApart(int errorCode, string message, int expectedExitCode)
+    public async Task RemotePackagesTellConnectionErrorsApart(int errorCode, string message, int expectedExitCode)
     {
-        var (exitCode, output) = await RunRemoteInventoryAsync($"""
-            $failure = [System.Management.Automation.Remoting.PSRemotingTransportException]::new('{message}')
-            $failure.ErrorCode = {errorCode}
-            throw $failure
-            """);
+        foreach (var script in new[] { RemoteServerInventoryPackage.RelativeScriptPath, ServiceWatchScript })
+        {
+            var (exitCode, output) = await RunRemotePackageAsync(script, $"""
+                $failure = [System.Management.Automation.Remoting.PSRemotingTransportException]::new('{message}')
+                $failure.ErrorCode = {errorCode}
+                throw $failure
+                """);
 
-        Assert.Equal(expectedExitCode, exitCode);
-        Assert.Empty(output);
+            Assert.Equal(expectedExitCode, exitCode);
+            Assert.Empty(output);
+        }
     }
 
     /// <summary>Runs the real script with only <c>Invoke-Command</c> replaced.</summary>
-    private async Task<(int ExitCode, string Output)> RunRemoteInventoryAsync(string invokeCommandBody)
+    private async Task<(int ExitCode, string Output)> RunRemotePackageAsync(string script, string invokeCommandBody)
     {
         using var listener = new TcpListener(IPAddress.Loopback, 5985);
         try
@@ -128,10 +138,7 @@ public sealed class ReviewedPackageIntegrationTests(
             // WinRM already listens there, which is all the script checks before it connects.
         }
 
-        var scriptPath = Path.Combine(
-            AppContext.BaseDirectory,
-            "automation",
-            RemoteServerInventoryPackage.RelativeScriptPath);
+        var scriptPath = Path.Combine(AppContext.BaseDirectory, "automation", script);
         var start = new ProcessStartInfo(fixture.Runtime.ExecutablePath)
         {
             RedirectStandardOutput = true,

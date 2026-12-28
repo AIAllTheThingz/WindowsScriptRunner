@@ -1,6 +1,6 @@
 # ADR 0010: Server inventory and patch-level reports from remote servers
 
-- Status: Accepted 2026-12-21. All four parts are built. In a test domain, collection passed on 2026-12-24, the nightly schedule on 2026-12-25 and the pilot on 2026-12-26; data retention has not run there.
+- Status: Accepted 2026-12-21. All four parts are built. In a test domain, collection passed on 2026-12-24, the nightly schedule on 2026-12-25 and the pilot on 2026-12-26; data retention has not run there. On the one server watched under [ADR 0011](0011-watch-one-service-and-start-another.md), the gMSA can also call the read-only function `Get-WsrWatchedService` through a separate endpoint; this document describes only the inventory endpoint.
 - Date: 2026-12-21
 
 ## Context

@@ -4,6 +4,35 @@ The newest entries come first, followed by the history by phase. Each entry desc
 date and is not updated later. Undated entries are from 2026-07-28. Unless otherwise noted, commands ran from
 the repository root.
 
+## Service watch without a real server
+
+Validation date: 2026-12-28, America/Chicago. Source: the change that adds the watching part of
+[ADR 0011](decisions/0011-watch-one-service-and-start-another.md#pull-requests), on top of `main` at `b2c26b7`, on a development
+computer with Windows 11, SQL Server and PowerShell 7. It was not installed in the test domain, and no real service or endpoint
+was used.
+
+| Check | Result |
+| --- | --- |
+| Release build, format, and model changes without a migration | No warnings or errors; nothing to format; none |
+| .NET tests | 1,064 passed, 0 failed, 0 skipped: 586 unit, 151 security, 135 PowerShell, 90 SQL Server, 99 Worker and 3 integration |
+| Pester tests | 136 passed, 0 failed. 15 were skipped; they need elevation or a disposable CI machine |
+| Portal and two Workers started by hand with a temporary database, and a rule for two invented server names | The rule was saved in the portal. Both Workers ran the reviewed script about once a minute for three minutes, and the page showed *Not reachable*. The rule was one audit event; the checks wrote no job and no event |
+| The page in a browser | Shows the rule, the last check and both servers |
+| Session configuration of the inventory endpoint, generated before and after the change | The same, byte for byte |
+
+A review of the change found these problems, which were corrected before the numbers above:
+
+- A Worker that never gets an answer could keep a second Worker from ever recording one.
+- A check that hangs left its session open on the watched server for up to two hours.
+- After SQL Server's clock was set back to before the last certain answer, a start that is too late could count as in time. A smaller
+  step back during an outage still cannot be seen.
+- Two Workers could end up checking at the same moment every time, so that one answer was always thrown away.
+- PowerShell that does not start on the Worker was only logged, and the page kept showing the last result.
+
+Not run: the dummy service, the signed endpoint, Kerberos and an answer from a real server; a start seen by a real Worker; the
+migration on the SQL Server of the test domain; the Worker as an installed service with this setting; any Windows Server
+version. Windows CI has not run on this change yet.
+
 ## First test for starting a service on a second server
 
 Validation date: 2026-12-26, America/Chicago. This is the first test from

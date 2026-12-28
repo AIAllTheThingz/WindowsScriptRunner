@@ -15,7 +15,7 @@ reports. Development proceeds in this order, one pull request per change:
 | 2 | Installers that lock down their directories and are covered by tests | Complete ([PR #22](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/22)) |
 | 3 | Portal job list, Workers page, and dashboard | Complete ([PR #23](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/23)) |
 | 4 | Server inventory and patch-level report against remote servers | Complete, off by default; the pilot of about 10 servers in [ADR 0010](decisions/0010-remote-server-inventory-and-patch-reports.md) [passed in a test domain](validation-report.md#pilot-with-10-listed-servers-in-a-test-domain), not in production; next is the last open point there, which forests trust the Worker's forest |
-| 5 | Watch one dummy service in the test domain and start it on a second server; the first change that the application makes to a server | Planned; design accepted in [ADR 0011](decisions/0011-watch-one-service-and-start-another.md), and its [first test](validation-report.md#first-test-for-starting-a-service-on-a-second-server) supports it; next is the pull request that only watches |
+| 5 | Watch one dummy service in the test domain and start it on a second server; the first change that the application makes to a server | In progress; design accepted in [ADR 0011](decisions/0011-watch-one-service-and-start-another.md), and its [first test](validation-report.md#first-test-for-starting-a-service-on-a-second-server) supports it. The part that only watches is [built](validation-report.md#service-watch-without-a-real-server) and off by default; next it watches for at least one day in the test domain. The start is not built |
 
 Step 4 is delivered in five pull requests:
 
@@ -38,7 +38,8 @@ each production release must validate the capabilities it contains.
 Windows Script Runner supports two reviewed, hash-pinned, ReadOnly/DryRun automation packages.
 `windows.local-host-inventory` version `1.0.0` reads the Worker's own host.
 `windows.remote-server-inventory` version `1.0.0` reads the servers in the server list. Both are off by
-default. The remote one passed in a test domain on 2026-12-24, and its pilot passed there on 2026-12-26:
+default. So is the watch script `windows.service-watch` version `1.0.0`, which reads the state of one dummy service on one
+listed server without a job. The remote package passed in a test domain on 2026-12-24, and its pilot passed there on 2026-12-26:
 8 servers were collected, and 2 more list entries failed as planned. It has not run in production. The application still
 holds no credential.
 

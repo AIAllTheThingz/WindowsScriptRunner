@@ -26,6 +26,9 @@ internal sealed class PersistenceTestScope : IAsyncDisposable
         Baselines = new SqlPatchBaselineRepository(
             Context,
             NullLogger<SqlPatchBaselineRepository>.Instance);
+        ServiceWatch = new SqlServiceWatchRepository(
+            Context,
+            NullLogger<SqlServiceWatchRepository>.Instance);
         Reports = new SqlJobReportRepository(
             Context,
             NullLogger<SqlJobReportRepository>.Instance);
@@ -53,6 +56,7 @@ internal sealed class PersistenceTestScope : IAsyncDisposable
     public SqlCredentialReferenceRepository Credentials { get; }
     public SqlManagedServerRepository Servers { get; }
     public SqlPatchBaselineRepository Baselines { get; }
+    public SqlServiceWatchRepository ServiceWatch { get; }
     public SqlJobReportRepository Reports { get; }
     public SqlAuditWriter Audits { get; }
     public SqlUnitOfWork UnitOfWork { get; }

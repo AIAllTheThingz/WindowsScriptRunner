@@ -285,6 +285,40 @@ internal static class PersistenceMapper
         entity.UpdatedUtc = ToUtc(baseline.UpdatedUtc);
     }
 
+    public static ServiceWatch ToDomain(ServiceWatchEntity entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        return ServiceWatch.Rehydrate(
+            new ManagedServerId(entity.WatchedServerId),
+            new ManagedServerId(entity.SecondServerId),
+            new UserIdentity(entity.SavedBy),
+            entity.UpdatedUtc,
+            entity.LastCheckUtc,
+            entity.LastResult is null
+                ? null
+                : ParseEnum<ServiceWatchResult>(entity.LastResult, "service watch result"),
+            entity.LastAnsweredUtc,
+            entity.LastProcessCreatedUtc,
+            entity.LastStartSeenUtc,
+            entity.LastStartDecision is null
+                ? null
+                : ParseEnum<ServiceStartDecision>(entity.LastStartDecision, "service start decision"));
+    }
+
+    public static void Synchronize(ServiceWatch watch, ServiceWatchEntity entity)
+    {
+        entity.WatchedServerId = watch.WatchedServerId.Value;
+        entity.SecondServerId = watch.SecondServerId.Value;
+        entity.SavedBy = watch.SavedBy.Value;
+        entity.UpdatedUtc = ToUtc(watch.UpdatedUtc);
+        entity.LastCheckUtc = ToUtc(watch.LastCheckUtc);
+        entity.LastResult = watch.LastResult?.ToString();
+        entity.LastAnsweredUtc = ToUtc(watch.LastAnsweredUtc);
+        entity.LastProcessCreatedUtc = ToUtc(watch.LastProcessCreatedUtc);
+        entity.LastStartSeenUtc = ToUtc(watch.LastStartSeenUtc);
+        entity.LastStartDecision = watch.LastStartDecision?.ToString();
+    }
+
     public static WorkerNodeEntity ToEntity(WorkerNode worker)
     {
         ArgumentNullException.ThrowIfNull(worker);

@@ -10,9 +10,10 @@ Phase 9 acceptance is still open.
 - `sql/Invoke-ReviewedMigration.ps1` takes and verifies a `COPY_ONLY` backup before applying an
   idempotent, reviewed migration script through Windows-integrated `sqlcmd`;
 - `powershell/Install-ReviewedAutomationArtifact.ps1` verifies the compile-pinned SHA-256 before
-  atomically installing a reviewed inventory artifact into a locked-down, dedicated folder; and
-- `jea/Register-WsrInventoryEndpoint.ps1` registers the read-only inventory endpoint on a server that is
-  collected from, and `jea/Unregister-WsrInventoryEndpoint.ps1` removes it.
+  atomically installing a reviewed artifact into a locked-down, dedicated folder; and
+- `jea/Register-WsrInventoryEndpoint.ps1` registers a read-only endpoint on a server: the inventory
+  endpoint where the Worker collects, or the [service watch endpoint](jea/README.md#watch-the-dummy-service) where it
+  watches the dummy service. `jea/Unregister-WsrInventoryEndpoint.ps1` removes it.
 
 Before using them, prepare each server with
 [`PSScripts/Install-ServerPrerequisites.ps1`](../PSScripts/Install-ServerPrerequisites.ps1), which

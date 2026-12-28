@@ -38,6 +38,7 @@ public static class WorkerServiceCollectionExtensions
         // Without redirects, the Worker connects to no other address than the one in PatchBaselineFeedService.
         services.AddSingleton<HttpMessageHandler>(_ => new SocketsHttpHandler { AllowAutoRedirect = false });
         services.AddHostedService<PatchBaselineFeedService>();
+        services.AddHostedService<ServiceWatchService>();
         return services;
     }
 }

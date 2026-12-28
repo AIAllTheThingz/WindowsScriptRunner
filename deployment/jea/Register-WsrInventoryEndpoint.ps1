@@ -1,13 +1,16 @@
 <#
 .SYNOPSIS
-Registers the read-only Windows Script Runner inventory endpoint on this server.
+Registers a read-only Windows Script Runner endpoint on this server.
 .DESCRIPTION
-Installs the inventory module and one Just Enough Administration (JEA) endpoint. Only CollectorAccount may
-connect, and it can call only Get-WsrServerInventory, as a temporary account in the local Users group.
+Installs one module and one Just Enough Administration (JEA) endpoint. Only CollectorAccount may connect, and it
+can call only one function without parameters, as a temporary account in the local Users group. The endpoint is
+Inventory, for a server that is collected from, or ServiceWatch, for the one server whose dummy service is watched.
 Registering restarts the Windows Remote Management service and ends its open sessions. Running the script again
 changes nothing when the same version is already registered.
 .EXAMPLE
 .\Register-WsrInventoryEndpoint.ps1 -CollectorAccount 'CONTOSO\wsr-worker$' -ExpectedDomain contoso.com -SignerThumbprint <thumbprint>
+.EXAMPLE
+.\Register-WsrInventoryEndpoint.ps1 -Endpoint ServiceWatch -CollectorAccount 'CONTOSO\wsr-worker$' -ExpectedDomain contoso.com -SignerThumbprint <thumbprint>
 #>
 [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High', DefaultParameterSetName = 'Signed')]
 param(
@@ -17,12 +20,15 @@ param(
     [Parameter(Mandatory)]
     [string]$ExpectedDomain,
 
+    [ValidateSet('Inventory', 'ServiceWatch')]
+    [string]$Endpoint = 'Inventory',
+
     # The certificate that signed the module. Any other signer is refused, even if this server trusts it.
     [Parameter(Mandatory, ParameterSetName = 'Signed')]
     [ValidatePattern('\A[0-9A-Fa-f]{40}\z')]
     [string]$SignerThumbprint,
 
-    # For a test lab only.
+    # For a test lab only, and only for Inventory.
     [Parameter(Mandatory, ParameterSetName = 'Unsigned')]
     [switch]$AllowUnsignedModule
 )
@@ -30,7 +36,10 @@ param(
 Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot '..\common\DeploymentAssertions.ps1')
 
-$endpointName = 'WindowsScriptRunner.Inventory'
+if ($AllowUnsignedModule -and $Endpoint -ne 'Inventory') {
+    throw "The module of the endpoint $Endpoint must be signed."
+}
+$endpointName = "WindowsScriptRunner.$Endpoint"
 $source = Join-Path $PSScriptRoot $endpointName
 $destination = Join-Path $env:ProgramFiles "WindowsPowerShell\Modules\$endpointName"
 $configurationPath = Join-Path $destination "$endpointName.pssc"
@@ -44,16 +53,26 @@ if (-not $system.PartOfDomain -or $system.Domain -ne $ExpectedDomain) {
 }
 # A misconfigured JEA virtual account is a Domain Admin on a domain controller.
 if ((Get-CimInstance -ClassName Win32_OperatingSystem).ProductType -eq 2) {
-    throw 'The inventory endpoint must not be registered on a domain controller.'
+    throw 'The endpoint must not be registered on a domain controller.'
+}
+if ($Endpoint -eq 'ServiceWatch') {
+    $watched = Get-CimInstance -ClassName Win32_Service -Filter "Name='WsrDummy'"
+    if (-not $watched) {
+        throw 'The service WsrDummy is not installed. Run Install-WsrDummyService.ps1 first.'
+    }
+    # The creation time of a shared process says nothing about one service, and a start would also start the services
+    # that this one depends on.
+    if ($watched.ServiceType -ne 'Own Process' -or (Get-Service -Name WsrDummy).ServicesDependedOn) {
+        throw 'The service WsrDummy shares its process or depends on other services.'
+    }
 }
 # A group or a SID would let more than the one reviewed account connect, or hide who it is.
 if ($CollectorAccount -notmatch '\A[^\\@\s"]+\\[^\\@\s"]+\$\z') {
     throw 'CollectorAccount must be a managed service account in the form DOMAIN\name$.'
 }
-$collectorSid = Resolve-DeploymentIdentitySid $CollectorAccount
 foreach ($file in $moduleFiles) {
     $path = Join-Path $source $file
-    Assert-DeploymentFile $path 'Inventory module file'
+    Assert-DeploymentFile $path 'Endpoint module file'
     if (-not $AllowUnsignedModule) {
         $signature = Get-AuthenticodeSignature -LiteralPath $path
         if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $SignerThumbprint) {
@@ -61,6 +80,7 @@ foreach ($file in $moduleFiles) {
         }
     }
 }
+$collectorSid = Resolve-DeploymentIdentitySid $CollectorAccount
 if (-not $WhatIfPreference) {
     Assert-DeploymentAdministrator
 }
@@ -75,7 +95,7 @@ function Test-OnlyCollectorMayConnect {
 $staging = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString('N') + '.pssc')
 $status = 'WhatIf'
 try {
-    & (Join-Path $PSScriptRoot 'New-WsrInventoryConfiguration.ps1') -Path $staging -CollectorAccount $CollectorAccount
+    & (Join-Path $PSScriptRoot 'New-WsrInventoryConfiguration.ps1') -Path $staging -CollectorAccount $CollectorAccount -Endpoint $Endpoint
     if (-not (Test-PSSessionConfigurationFile -Path $staging)) {
         throw 'The generated session configuration file is not valid.'
     }
@@ -92,7 +112,7 @@ try {
     if ($registered -and $changed.Count -eq 0 -and (Test-OnlyCollectorMayConnect)) {
         $status = 'Unchanged'
     }
-    elseif ($PSCmdlet.ShouldProcess($env:COMPUTERNAME, 'Register the inventory endpoint and restart Windows Remote Management')) {
+    elseif ($PSCmdlet.ShouldProcess($env:COMPUTERNAME, "Register the endpoint $endpointName and restart Windows Remote Management")) {
         # First, so that a run that stops halfway is not reported as Unchanged later. The earlier registration may
         # keep working until Windows Remote Management restarts at the end.
         if ($registered) {

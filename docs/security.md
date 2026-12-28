@@ -47,7 +47,7 @@ Executable signing, external credential retrieval, operating-system sandboxing, 
 - `WindowsPrincipalMapper` requires exactly one authenticated user SID from `PrimarySid`, then `Sid`, then trusted `WindowsIdentity.User`. Missing, ambiguous, malformed, control-character, and built-in-group user SIDs fail closed. Display names are never used for ownership, actor, approval, or group authority.
 - Canonical group SIDs come from valid authenticated GroupSid claims and the authenticated `WindowsIdentity.Groups` token collection. Invalid group values and the user SID are discarded. Configured role groups are normalized SIDs; duplicate, Everyone, Anonymous, and service-account groups are rejected, and non-test startup requires an administrator group.
 - Operator, ReportReader, Approver, and Administrator policies use those configured group SIDs only. Resource authorization additionally checks stable requester ownership and job state. Administrator capability does not grant cross-requester draft mutation.
-- The portal exposes no generic administration action. Administrators can maintain the server list under `/Administration/Servers`. It holds names, environments and owners only; no credential is stored. Only the Worker connects to a listed server, and only as [remote server collection](#remote-server-collection-security) describes. Server names must be full DNS names, so an IP address, port, path or command cannot be stored as one. Every addition and change is audited with the old and new values. The same holds for patch baselines under `/Administration/PatchBaselines`.
+- The portal exposes no generic administration action. Administrators can maintain the server list under `/Administration/Servers`. It holds names, environments and owners only; no credential is stored. Only the Worker connects to a listed server, and only as [remote server collection](#remote-server-collection-security) and [service watch](#service-watch-security) describe. Server names must be full DNS names, so an IP address, port, path or command cannot be stored as one. Every addition and change is audited with the old and new values. The same holds for patch baselines under `/Administration/PatchBaselines` and for the service watch rule under `/Administration/ServiceWatch`.
 - The patch report is open to report readers, approvers, and administrators. Its CSV download quotes every value and puts an apostrophe before one that a spreadsheet could read as a formula, because names, owners, and Windows names come from people and servers.
 - Inventory list, lookup, and detail views use a dedicated safe view model. They do not render raw stdout/stderr, arbitrary JSON, rejected input, worker identity, lease ID, fencing token, PowerShell execution ID, hash, execution working files, or secure references.
 - Approval/rejection POSTs use Razor Pages antiforgery validation, reload and reauthorize the resource, obtain the actor only from `ICurrentUser`, and apply POST-Redirect-GET on success. Caller-supplied requester, approver, role, risk, separation-of-duties, and fingerprint-calculation fields are ignored or cannot grant authority.
@@ -91,7 +91,7 @@ See [Windows authentication](windows-authentication.md), [authorization matrix](
 
 ## Reviewed automation-package security
 
-- `WindowsScriptRunner.Automation` contains exactly two production `.ps1` files: `windows.local-host-inventory` and `windows.remote-server-inventory`, both version `1.0.0`. A test fails if another is added or a hash changes. The points below describe the local package; [remote server collection](#remote-server-collection-security) lists what differs for the other one.
+- `WindowsScriptRunner.Automation` contains exactly three production `.ps1` files: `windows.local-host-inventory`, `windows.remote-server-inventory` and `windows.service-watch`, all version `1.0.0`. A test fails if another is added or a hash changes. The points below describe the local package; [remote server collection](#remote-server-collection-security) lists what differs for the second one, and [service watch](#service-watch-security) for the script without a job.
 - The catalog compile-pins stable definition/version IDs, package name/version, ReadOnly risk, DryRun-only phase, relative path, SHA-256, minimum runtime, timeout, JSON format, and an empty parameter allowlist.
 - Enabled composition rejects a configured PowerShell minimum version lower than the package-pinned `7.4.0`; a stronger operator minimum remains permitted.
 - Configuration can only enable the known package, opt into registration, and choose the Phase 5 roots. It cannot redefine identity, path, hash, parameters, or script content.
@@ -108,8 +108,8 @@ See [Windows authentication](windows-authentication.md), [authorization matrix](
 
 ## Remote server collection security
 
-`windows.remote-server-inventory` reads inventory from the servers in the server list. It is off by default. It
-and the [patch baseline feed](#patch-baseline-feed-security) are the only code that connects to another computer besides SQL Server. [ADR 0010](decisions/0010-remote-server-inventory-and-patch-reports.md)
+`windows.remote-server-inventory` reads inventory from the servers in the server list. It is off by default. It,
+the [service watch](#service-watch-security) and the [patch baseline feed](#patch-baseline-feed-security) are the only code that connects to another computer besides SQL Server. [ADR 0010](decisions/0010-remote-server-inventory-and-patch-reports.md)
 holds the design. It ran with real Kerberos, a managed service account and JEA in a [test domain](validation-report.md#server-collection-in-a-test-domain), not in production.
 
 - **No credential.** The Worker signs in as its own Windows service account. The application stores, reads, prompts for and passes on no password. The script allows Kerberos only, so it cannot fall back to NTLM, and it follows no redirection.
@@ -124,6 +124,20 @@ holds the design. It ran with real Kerberos, a managed service account and JEA i
 - **Schedule.** The nightly run is off by default, and only the Worker's protected configuration can turn it on. It uses the same request, checks and limits as an operator's. Its requester and audit actor are `system:server-collection-schedule`, which no portal user can have, because a portal identity always starts with `sid:`. SQL Server allows one run per night, whatever the number of Workers.
 - **Deletion.** Deleting old collections is off by default, and only the Worker's protected configuration can turn it on. A number of days outside 0 to 3650 stops the Worker at startup. Only finished server collections and their jobs are deleted, at most 200 at a time. Open jobs, the latest success and latest attempt of each server, servers, baselines, Local Host Inventory data and audit events are never deleted. Each batch commits together with an audit event that holds counts only. Deletion cannot be undone except from a database backup. The audit events of a deleted job stay and still name its identifier.
 - **Repeated work.** Reading a server twice is harmless, and a saved result cannot be saved again by the same lease.
+
+## Service watch security
+
+The Worker can watch one dummy service on one listed server and record each new start. This is off by default, only
+reads, and starts nothing. [ADR 0011](decisions/0011-watch-one-service-and-start-another.md) holds the design. It has not run
+against a real server. It uses the account, sign-in, domain list and size limits of
+[remote server collection](#remote-server-collection-security); the points below are different.
+
+- **Its own endpoint.** The endpoint is separate from the inventory endpoint and only on the watched server. It offers one function without parameters that returns the state of the service and the creation time of its process. Registration has no switch for an unsigned module, and refuses a service that is missing, shares its process or depends on others.
+- **A fixed service.** The service name is in reviewed code. No form, setting or database value can change it, and a test checks that all parts use the same one.
+- **What the portal and the database decide.** Only which listed server is asked, and only administrators may save that. The Worker still checks that the server is enabled and inside its own domain list, before each contact.
+- **The answer is not trusted.** The parser accepts only the expected fields, the requested server, the fixed service, three states and one exact time format. Anything else is recorded as an invalid answer and never counts as a start or a stop. A watched server that is taken over can report starts that did not happen; they are recorded and lead to nothing.
+- **No job.** This script runs without a job, so its checks are not in the job list. The rule's row holds the last check, and an audit event by `system:service-watch` records each new start with the decision.
+- **Limits.** One check has 30 seconds. Each Worker asks at most about once a minute, and not while another one got a certain answer less than 50 seconds ago. The watched server closes a session that a check left behind after a minute. An answer for a rule that changed in the meantime is thrown away.
 
 ## Patch baseline feed security
 

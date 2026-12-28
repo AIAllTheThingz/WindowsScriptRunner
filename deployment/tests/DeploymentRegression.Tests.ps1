@@ -470,8 +470,9 @@ Describe 'Artifact installation guard' {
     }
 
     It 'accepts the published <Package> artifact and its pinned hash' -ForEach @(
-        @{ Package = 'LocalHostInventory'; Id = 'windows.local-host-inventory' }
-        @{ Package = 'RemoteServerInventory'; Id = 'windows.remote-server-inventory' }
+        @{ Package = 'LocalHostInventory'; Id = 'windows.local-host-inventory'; Script = 'Collect-LocalHostInventory.ps1' }
+        @{ Package = 'RemoteServerInventory'; Id = 'windows.remote-server-inventory'; Script = 'Collect-RemoteServerInventory.ps1' }
+        @{ Package = 'ServiceWatch'; Id = 'windows.service-watch'; Script = 'Read-WatchedService.ps1' }
     ) {
         Mock Assert-DeploymentTreeTrusted {}
         $publishRoot = Join-Path $TestDrive "publish-$Package"
@@ -487,7 +488,7 @@ Describe 'Artifact installation guard' {
             WhatIf = $true
         }
 
-        (& $artifactInstallerPath @parameters).ArtifactPath | Should -BeLike "*\$Id\1.0.0\Collect-$Package.ps1"
+        (& $artifactInstallerPath @parameters).ArtifactPath | Should -BeLike "*\$Id\1.0.0\$Script"
     }
 
     It 'rejects a reparse point at the final artifact destination' {
