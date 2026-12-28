@@ -1,7 +1,9 @@
 # ADR 0011: Watch a service on one server and start it on a second one
 
-- Status: Accepted 2026-12-26. Nothing is built, and the first test comes before any product code. The acceptance does
-  not allow changes in the test domain; each installation there needs its own approval.
+- Status: Accepted 2026-12-26. The
+  [first test](../validation-report.md#first-test-for-starting-a-service-on-a-second-server)
+  supports the design, with one corrected statement about what Windows refuses. No product code is written. Each
+  installation in the test domain needs its own approval.
 - Date: 2026-12-26
 
 ## Context
@@ -27,7 +29,7 @@ other action needs a new decision.
 5. **Off by default.** A start needs a Worker setting, a registered endpoint on each server, a saved rule and an
    approval. Without any one of them nothing is started.
 6. **Proof first.** The design depends on Windows allowing the start without administrator rights. A short test on the
-   two servers shows that before any product code is written.
+   two servers showed that before any product code was written.
 
 ## What counts as a start
 
@@ -62,12 +64,17 @@ treats it as a member of the groups below.
 | --- | --- | --- |
 | Function | Returns the state and the creation time of the process | Starts the service if it is stopped, waits up to 10 seconds until it runs, and returns the result |
 | Temporary account is in | The local Users group | The local Users group and one new local group that has no other members |
-| Rights on the service | Read the state; added only if the first test shows that it is needed | Read the state, start |
+| Rights on the service | None added. A new service already lets the temporary account read its state | Read the state, start |
 
 The limit on the second server is set by Windows, not only by our code: the group may start this one service, and may
-not stop it, change it or change its rights. Registration refuses a service that depends on others or shares its
-process, and a group that has members. It checks the rights each time, because they are lost when the service is
-installed again. Unregistering removes them.
+not stop it, change it or change its rights. The group's right opens no other service.
+
+Windows itself opens some of its services, such as Windows Update, to ordinary accounts on a server. The temporary
+account is no exception: in the first test it could also start 73 other services and drivers and stop 13. The endpoint
+has no function for that.
+
+Registration refuses a service that depends on others or shares its process, and a group that has members. It checks
+the rights each time, because they are lost when the service is installed again. Unregistering removes them.
 
 ## How the Worker watches
 
@@ -149,7 +156,8 @@ no effect while the inventory package is disabled. The interval and the limits a
 
 | Threat | Limit |
 | --- | --- |
-| The Worker host is compromised | **This is a new risk.** The attacker can start this one service on the second server at any time, without the rule or the approval, because the server cannot see them. They cannot stop it, start another service or run commands. Today they can only read |
+| The Worker host is compromised | **This is a new risk.** The attacker can start this one service on the second server at any time, without the rule or the approval, because the server cannot see them. They cannot stop it, start another service or run commands, because the endpoint has only the one function. Today they can only read |
+| Somebody finds a way out of the endpoint's one function | Windows still refuses to stop or change this service. But the temporary account can use the services that Windows opens to ordinary accounts, and it holds the right to act for a client (`SeImpersonatePrivilege`), which known attacks use to take over a server. Treat a way out as a takeover of that server. The function therefore takes no input, and number 3 gets its own security review |
 | The portal or database is compromised | A rule and an approval can be faked. The Worker still connects only to its allowed domains, and only a server with the start endpoint can be told to start this one service |
 | The watched server is compromised | It can report starts that did not happen. After 10 starts the rule turns itself off |
 | The second server is compromised | It can report a false result. The answer is parsed strictly and leads to nothing else |
@@ -180,36 +188,42 @@ Number 2 and number 3 each correct the sentences that they make untrue. For numb
 
 ## Testing
 
-**First test, before number 2.** A temporary service and endpoint on the two servers, removed afterwards. It must
-show:
+**First test, before number 2.** It ran on 2026-12-26 with a temporary service and endpoint on the two servers, which
+were removed afterwards. It had to show these points, and
+[did](../validation-report.md#first-test-for-starting-a-service-on-a-second-server):
 
 1. The temporary account is not an administrator and can start the service with only the two rights.
 2. The right given to the empty group reaches that account.
 3. The account can read the state and the creation time of the process.
 4. The creation time stays the same between readings and after a clock correction.
-5. Windows itself refuses to let that account stop the service, start another one, or start this one without the
-   group's right. A temporary function in the endpoint tries all three, because the endpoint alone already hides other
-   commands.
+5. Windows itself refuses to let that account stop or change the service, or start it without the group's right, and
+   the group's right opens no other service. A temporary function in the endpoint tried this, because the endpoint
+   alone already hides other commands.
 
-If point 1, 2 or 5 fails, the start is not built this way. If point 3 or 4 fails, neither the watching nor the start
-is. An administrator account or a weaker Windows setting is not a way around it.
+Point 5 first said that Windows refuses to start any other service. The test showed that this is wrong, because
+Windows opens some of its own services to ordinary accounts. The corrected wording was accepted on the same day.
+
+If a later test disproves point 1, 2 or 5, the start is not built this way. If it disproves point 3 or 4, neither the
+watching nor the start is. An administrator account or a weaker Windows setting is not a way around it.
 
 **Automated tests** cover the parsers, what counts as a start, the approval rules, the limits, two Workers at the same
 moment on SQL Server, and which users may open and change the pages.
 
 **In the test domain**, number 2 watches for at least one day, including a nightly run, a quick restart of the
-service, a restart of the server and a stopped Worker. Number 3 adds: a normal start, a service that already runs or
-is disabled, a server that is off, a Worker that stops in the middle, a start that is too late, the eleventh start,
-turning off, and an approval of one's own rule. Two Workers have not run there yet.
+service, a restart of the server and a stopped Worker. Number 3 repeats points 1, 2 and 5 with the Worker's service
+account, because the first test connected as a domain administrator. It adds: a normal start, a service that already
+runs or is disabled, a server that is off, a Worker that stops in the middle, a start that is too late, the eleventh
+start, turning off, and an approval of one's own rule. Two Workers have not run there yet.
 
 ## Open points
 
-The design was accepted on 2026-12-26 with these answers. Still open: the approval of the first test.
+The design was accepted on 2026-12-26 with these answers. Nothing is open before number 2.
 
 | Question | Answer |
 | --- | --- |
 | May the automatic start be outside the job list, with its own page and its own audit events? The page shows only the last start | Yes |
 | After number 3, a compromised Worker host can start this one dummy service without the rule. Is that acceptable? | Yes, for the dummy service only. Decide again before a real service |
 | Are these limits right: no start after more than 10 minutes without a good answer, no retry, a new approval after 10 starts? | Yes. They can change later in a reviewed pull request |
-| May the first test run on the two servers? It installs a temporary service, endpoint and local group, moves the clock of the watched server by one minute and back, restarts Windows Remote Management twice for a moment and removes everything again | Open. It is asked separately before the test |
+| May the first test run on the two servers? It installs a temporary service, endpoint and local group, moves the clock of the watched server by one minute and back, restarts Windows Remote Management twice for a moment and removes everything again | Yes. It ran on 2026-12-26 |
+| The temporary account can also start or stop services that Windows opens to ordinary accounts. Does the design stay? | Yes, with the corrected wording of point 5 |
 | Are there two portal accounts: an administrator who saves the rule, and another approver or administrator who approves it? The application compares accounts, not people | Needed for number 3. One person may use both, but only in the test domain |

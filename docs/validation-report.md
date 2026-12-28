@@ -4,6 +4,44 @@ The newest entries come first, followed by the history by phase. Each entry desc
 date and is not updated later. Undated entries are from 2026-07-28. Unless otherwise noted, commands ran from
 the repository root.
 
+## First test for starting a service on a second server
+
+Validation date: 2026-12-26, America/Chicago. This is the first test from
+[ADR 0011](decisions/0011-watch-one-service-and-start-another.md#testing), on the two new servers of the
+[pilot](#pilot-with-10-listed-servers-in-a-test-domain), both Windows Server 2022. It used temporary scripts that are not in the
+repository: a service that does nothing, an empty local group, and an endpoint that runs as a temporary account in the local Users
+group and that group. No product code was tested.
+
+| Check | Result |
+| --- | --- |
+| The temporary account | Not an administrator, and the Administrators group is not in its sign-in. It has the Users group, the empty group and the general groups for a service |
+| Start without the group's right | Refused by Windows (error 5), before the right was given and after it was taken away |
+| Start with only two rights for the empty group, read the state and start | Started, and running less than 0.1 seconds later. A second try reported that it already runs (error 1056) |
+| Read the state and the creation time of the process | Works with the rights that a new service has, and also with only the right to read the state |
+| Same process, read again and again for about 15 seconds | Same creation time |
+| Clock of the watched server one minute ahead, moved back, and synchronized | Same creation time each time; another one after a restart of the service |
+| Stop the running service, tried directly and through WMI | Refused: error 5 directly; access denied or a provider error through WMI. The service kept running |
+| Permission to change the service or its rights, delete it or end its process | Refused (error 5) |
+| Start three other running Windows services; permission to create a service | Refused (error 5) |
+| Permission to start or stop each of the other 211 services and 358 drivers, without starting or stopping them | With the group's right, only the test service was added. With or without it, the account may start 73 others, 12 of them drivers, and stop 13 |
+| After the removal | Service, group, endpoint and folders are gone; the lists of services, groups, endpoints, modules and profiles are the same as before; the clock is within a thousandth of a second of the domain |
+
+Also seen:
+
+- Windows opens those 73 and 13 itself, to general groups such as Authenticated Users or accounts that run as a service. ADR 0011
+  first said that Windows refuses every other service. That sentence was corrected.
+- The temporary account holds `SeImpersonatePrivilege`. The inventory endpoint uses the same kind of account, so this very likely
+  applies there too; it was not checked there.
+- Without the right to read the state, the Windows service query returns no service instead of an error. *No answer* must not be read
+  as *stopped*.
+- With `-Force`, `Register-PSSessionConfiguration` restarts Windows Remote Management by itself when the access list comes from the
+  configuration file, also with `-NoServiceRestart`. This was read in its code. With the access list as a parameter and without
+  `-Force` there was one restart for the installation and one for the removal on each server.
+
+Not run: the Worker's service account as the caller (a domain administrator connected), a disabled service, a restart of a server,
+readings hours apart, Windows Server versions other than 2022, a signed module, and a collection through the inventory endpoint
+after the restarts.
+
 ## Pilot with 10 listed servers in a test domain
 
 Validation dates: 2026-12-25 and 2026-12-26, America/Chicago. Source: the Worker from `main` at `f910954` and the portal at
