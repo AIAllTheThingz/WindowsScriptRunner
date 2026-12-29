@@ -22,6 +22,10 @@
           CopyToOutputDirectory="PreserveNewest"
           CopyToPublishDirectory="PreserveNewest"
           TargetPath="automation\windows.remote-server-inventory\1.0.0\Collect-RemoteServerInventory.ps1" />
+    <None Include="Artifacts\windows.service-watch\1.0.0\Read-WatchedService.ps1"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          TargetPath="automation\windows.service-watch\1.0.0\Read-WatchedService.ps1" />
   </ItemGroup>
 
 </Project>

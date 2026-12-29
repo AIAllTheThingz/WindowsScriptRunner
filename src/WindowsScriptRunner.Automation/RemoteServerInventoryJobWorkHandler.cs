@@ -43,9 +43,8 @@ internal sealed class RemoteServerInventoryJobWorkHandler(
         }
 
         // ServerName rejects IP addresses, short names and anything that is not a plain DNS name.
-        var server = new ServerName(job.Targets.Single().Name.Value).Value;
-        if (!options.Value.AllowedDomainSuffixes.Any(suffix =>
-            server.EndsWith($".{suffix}", StringComparison.OrdinalIgnoreCase)))
+        var server = new ServerName(job.Targets.Single().Name.Value);
+        if (!options.Value.Allows(server))
         {
             throw new AutomationPackageTrustException(
                 "The requested server is outside the domains this Worker may connect to.");
@@ -54,7 +53,7 @@ internal sealed class RemoteServerInventoryJobWorkHandler(
         return new PowerShellExecutionRequest(
             new PowerShellExecutionId(job.Id.Value),
             artifactFactory.Resolve(Artifact),
-            [new PowerShellArgument(ServerNameArgument, server, PowerShellArgumentSensitivity.NonSensitive)],
+            [new PowerShellArgument(ServerNameArgument, server.Value, PowerShellArgumentSensitivity.NonSensitive)],
             TimeSpan.FromMinutes(definition.Versions.Single().DefaultTimeoutMinutes));
     }
 

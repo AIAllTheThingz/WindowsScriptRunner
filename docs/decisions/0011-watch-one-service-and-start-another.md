@@ -2,8 +2,9 @@
 
 - Status: Accepted 2026-12-26. The
   [first test](../validation-report.md#first-test-for-starting-a-service-on-a-second-server)
-  supports the design, with one corrected statement about what Windows refuses. No product code is written. Each
-  installation in the test domain needs its own approval.
+  supports the design, with one corrected statement about what Windows refuses. Number 2, the watching,
+  is [built](../validation-report.md#service-watch-without-a-real-server) and off by default; it has not run in the test domain.
+  Number 3 is not written. Each installation in the test domain needs its own approval.
 - Date: 2026-12-26
 
 ## Context

@@ -1,6 +1,6 @@
 # SQL Server persistence
 
-`WindowsScriptRunner.Infrastructure` implements the Application persistence contracts with EF Core and SQL Server. The schema currently includes domain aggregates, audit records, durable worker leases, immutable typed job reports, the server list, server collection results, and patch baselines.
+`WindowsScriptRunner.Infrastructure` implements the Application persistence contracts with EF Core and SQL Server. The schema currently includes domain aggregates, audit records, durable worker leases, immutable typed job reports, the server list, server collection results, patch baselines, and the service watch rule.
 
 ## Configuration
 
@@ -65,4 +65,4 @@ Startup migration is registered behind `Persistence:ApplyMigrationsOnStartup`, w
 
 Tests use `WINDOWSSCRIPTRUNNER_TEST_SQLSERVER` when supplied. Otherwise they use the default SQL Server instance on `localhost`. Every test creates a unique disposable database, applies migrations, and deletes the database afterward. Windows CI sets the variable to SQL Server LocalDB. SQLite and EF InMemory are not used as SQL Server evidence.
 
-Durable polling, fenced claiming, lease recovery, the reviewed PowerShell package, typed local-host inventory reporting, the server list, server collection, patch baselines, and bounded Web-facing queries are implemented. Phase 8 does not persist a Web identity, browser session, role, or approval-fingerprint table; trusted Windows SID mapping and fingerprint calculation occur above this persistence layer. [Migration tooling](../deployment/sql/README.md) and the [recovery procedure](phase-9-deployment.md#native-dba-recovery-and-upgrade-procedure) exist; least-privilege database identities and a rehearsed restore remain Phase 9 work.
+Durable polling, fenced claiming, lease recovery, the reviewed PowerShell package, typed local-host inventory reporting, the server list, server collection, patch baselines, the service watch, and bounded Web-facing queries are implemented. Phase 8 does not persist a Web identity, browser session, role, or approval-fingerprint table; trusted Windows SID mapping and fingerprint calculation occur above this persistence layer. [Migration tooling](../deployment/sql/README.md) and the [recovery procedure](phase-9-deployment.md#native-dba-recovery-and-upgrade-procedure) exist; least-privilege database identities and a rehearsed restore remain Phase 9 work.

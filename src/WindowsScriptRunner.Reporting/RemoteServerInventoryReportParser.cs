@@ -167,7 +167,7 @@ public static class RemoteServerInventoryReportParser
             ? value
             : throw Invalid($"Inventory field '{fieldName}' must be a whole number in the supported range.");
 
-    private static string? ReadOptionalString(ref Utf8JsonReader reader, string fieldName) =>
+    internal static string? ReadOptionalString(ref Utf8JsonReader reader, string fieldName) =>
         reader.Read() && reader.TokenType is JsonTokenType.String or JsonTokenType.Null
             ? reader.GetString()
             : throw Invalid($"Inventory field '{fieldName}' must be a string or null.");

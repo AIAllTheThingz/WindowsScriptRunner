@@ -1,0 +1,77 @@
+@page
+@model WindowsScriptRunner.Web.Pages.Administration.ServiceWatchModel
+@using WindowsScriptRunner.Domain.Servers
+@{
+    ViewData["Title"] = "Service watch";
+}
+
+<h1>Service watch</h1>
+<p>About once a minute the Worker asks the watched server whether the service <code>@ServiceWatch.ServiceName</code> runs, and records each new start. It only reads. Nothing is started on the second server yet.</p>
+
+@if (Model.Watch is { } watch)
+{
+    @if (Model.IsOverdue)
+    {
+        <div class="alert alert-warning" role="alert">The Worker has not checked the service for more than 5 minutes. Check that the Worker runs and that its settings <code>Enabled</code> and <code>WatchService</code> under <code>Automation:RemoteServerInventory</code> are both on.</div>
+    }
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Event</th>
+                    <th scope="col">Time (@LocalZone.Describe())</th>
+                    <th scope="col">Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <th scope="row">Rule saved</th>
+                    <td>@LocalZone.Format(watch.UpdatedUtc)</td>
+                    <td>By @watch.SavedBy</td>
+                </tr>
+                <tr>
+                    <th scope="row">Last check</th>
+                    <td>@LocalZone.FormatOrNever(watch.LastCheckUtc)</td>
+                    <td>@ServiceWatchModel.Describe(watch.LastResult)</td>
+                </tr>
+                <tr>
+                    <th scope="row">Last certain answer (running or stopped)</th>
+                    <td>@LocalZone.FormatOrNever(watch.LastAnsweredUtc)</td>
+                    <td></td>
+                </tr>
+                <tr>
+                    <th scope="row">Last new start seen</th>
+                    <td>@LocalZone.FormatOrNever(watch.LastStartSeenUtc)</td>
+                    <td>@ServiceWatchModel.Describe(watch.LastStartDecision)</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+}
+else
+{
+    <p>There is no rule yet, so nothing is watched.</p>
+}
+
+<h2>Rule</h2>
+<form method="post">
+    <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+    <input type="hidden" name="ExpectedUpdatedUtc" value="@Model.ExpectedUpdatedUtc?.ToString("O")" />
+    <div class="mb-3">
+        <label asp-for="WatchedServerId">Watched server</label>
+        <select asp-for="WatchedServerId" asp-items="Model.Servers" class="form-select" required aria-describedby="watched-help">
+            <option value="">Choose a server</option>
+        </select>
+        <div id="watched-help" class="form-text">The dummy service and the service watch endpoint must be installed on it.</div>
+    </div>
+    <div class="mb-3">
+        <label asp-for="SecondServerId">Second server</label>
+        <select asp-for="SecondServerId" asp-items="Model.Servers" class="form-select" required aria-describedby="second-help">
+            <option value="">Choose a server</option>
+        </select>
+        <div id="second-help" class="form-text">Another server. It is only saved for now.</div>
+    </div>
+    <p>A changed rule starts from the beginning: its first certain answer is the starting point and does not count as a start.</p>
+    <button type="submit" class="btn btn-primary">Save</button>
+    <a class="btn btn-outline-secondary" asp-page="/Administration">Cancel</a>
+</form>

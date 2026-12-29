@@ -12,7 +12,7 @@ param(
     [Parameter(Mandatory)]
     [string]$ServiceAccount,
 
-    [ValidateSet('LocalHostInventory', 'RemoteServerInventory')]
+    [ValidateSet('LocalHostInventory', 'RemoteServerInventory', 'ServiceWatch')]
     [string]$Package = 'LocalHostInventory',
 
     [switch]$Upgrade
@@ -44,6 +44,10 @@ $reviewed = @{
     RemoteServerInventory = @{
         Path = 'automation\windows.remote-server-inventory\1.0.0\Collect-RemoteServerInventory.ps1'
         Sha256 = '2960698bfba9535e896d91239c94a3872469640c93b8e4ef0212cbaef1686b6f'
+    }
+    ServiceWatch = @{
+        Path = 'automation\windows.service-watch\1.0.0\Read-WatchedService.ps1'
+        Sha256 = '282cf67e1cc401870d4be46bae4ba645e5f1e43421899ce5395189936325d9c8'
     }
 }[$Package]
 $relativeArtifactPath = $reviewed.Path

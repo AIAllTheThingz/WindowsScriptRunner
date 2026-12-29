@@ -1,6 +1,6 @@
 # Documentation
 
-These pages describe the repository as it exists now: the portal, the Worker, the two reviewed inventory packages, the deployment tooling, and the remaining production-readiness work. Pages that keep evidence from an earlier date are listed under [validation evidence](#validation-evidence).
+These pages describe the repository as it exists now: the portal, the Worker, the two reviewed inventory packages, the service watch, the deployment tooling, and the remaining production-readiness work. Pages that keep evidence from an earlier date are listed under [validation evidence](#validation-evidence).
 
 ## Start here
 
@@ -17,10 +17,11 @@ These pages describe the repository as it exists now: the portal, the Worker, th
 ## Deployment and operation
 
 - [Server prerequisites](../PSScripts/Install-ServerPrerequisites.ps1) — prepares a server for its role
+- [Dummy service](../PSScripts/Install-WsrDummyService.ps1) — installs or removes the service that the Worker can watch in a test domain
 - [Phase 9 deployment runbook](phase-9-deployment.md) — release layout, deployment order, and remaining production boundary
 - [Deployment tooling](../deployment/README.md) — overview, status, and tests
 - [IIS](../deployment/iis/README.md), [Windows Service](../deployment/windows-service/README.md), [SQL Server](../deployment/sql/README.md), and [PowerShell artifacts](../deployment/powershell/README.md)
-- [Inventory endpoint](../deployment/jea/README.md) — prepare servers, turn on collection, import servers, and read results
+- [Inventory endpoint](../deployment/jea/README.md) — prepare servers, turn on collection, import servers, read results, and watch the dummy service
 
 ## Domain and application
 
@@ -69,4 +70,4 @@ These pages record what was checked on a given date. Older entries are kept as t
 
 ## Deployment status
 
-The `deployment` directory contains operator-run tooling for IIS, the Windows Service, reviewed SQL migrations, hash-pinned PowerShell artifacts, and the inventory endpoint on collected servers. The scripts are building blocks. Representative-host deployment, environment-specific configuration, operational validation, backup/restore and rollback rehearsal, and production approval remain outstanding.
+The `deployment` directory contains operator-run tooling for IIS, the Windows Service, reviewed SQL migrations, hash-pinned PowerShell artifacts, and the read-only endpoints on collected and watched servers. The scripts are building blocks. Representative-host deployment, environment-specific configuration, operational validation, backup/restore and rollback rehearsal, and production approval remain outstanding.

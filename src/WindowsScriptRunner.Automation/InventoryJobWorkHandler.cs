@@ -79,7 +79,7 @@ internal abstract class InventoryJobWorkHandler<TInventory>(
             var mapping = LocalHostInventoryResultMapper.Map(result);
             if (mapping.Succeeded)
             {
-                var inventory = Parse(request, ToReportingResult(result));
+                var inventory = Parse(request, LocalHostInventoryResultMapper.ToReportingResult(result));
                 await CompleteAsync(work, inventory, cancellationToken);
                 return;
             }
@@ -235,17 +235,4 @@ internal abstract class InventoryJobWorkHandler<TInventory>(
                 "The claimed work route is not supported by this package.");
         }
     }
-
-    private static LocalHostInventoryProcessResult ToReportingResult(
-        PowerShellExecutionResult result) =>
-        new(
-            result.ExecutionId.Value,
-            result.StartedUtc,
-            result.CompletedUtc,
-            result.ExitCode,
-            result.StandardOutput,
-            result.StandardError,
-            result.StandardOutputTruncated,
-            result.StandardErrorTruncated,
-            result.TerminationReason == PowerShellTerminationReason.Exited);
 }

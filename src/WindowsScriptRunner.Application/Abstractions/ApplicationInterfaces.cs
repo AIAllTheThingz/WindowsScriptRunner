@@ -139,6 +139,25 @@ public interface IPatchBaselineRepository
     Task UpdateAsync(PatchBaseline baseline, CancellationToken cancellationToken);
 }
 
+/// <summary>There is one service watch rule, or none.</summary>
+public interface IServiceWatchRepository
+{
+    Task<ServiceWatch?> GetAsync(CancellationToken cancellationToken);
+    Task AddAsync(ServiceWatch watch, CancellationToken cancellationToken);
+
+    /// <summary>Replaces the rule. The commit is a conflict if the row changed since <c>GetAsync</c>.</summary>
+    Task UpdateAsync(ServiceWatch watch, CancellationToken cancellationToken);
+}
+
+/// <summary>Only a running service has a creation time.</summary>
+public sealed record WatchedServiceReading(ServiceWatchResult Result, DateTimeOffset? ProcessCreatedUtc = null);
+
+/// <summary>Asks one server about the watched service. Only the Worker has an implementation.</summary>
+public interface IWatchedServiceReader
+{
+    Task<WatchedServiceReading> ReadAsync(ServerName server, CancellationToken cancellationToken);
+}
+
 public interface IServerCollectionRepository
 {
     /// <summary>

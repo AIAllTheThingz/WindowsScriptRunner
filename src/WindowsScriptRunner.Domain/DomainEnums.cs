@@ -103,6 +103,38 @@ public enum PatchResult
     NoRecentData,
 }
 
+/// <summary>What one check of the watched service found, or why it found nothing.</summary>
+public enum ServiceWatchResult
+{
+    Running,
+    Stopped,
+
+    /// <summary>
+    /// The server answered, but the service is not installed, is just starting or stopping, or its process has just
+    /// ended.
+    /// </summary>
+    Unknown,
+    Unreachable,
+    AccessDenied,
+    InvalidAnswer,
+    EndpointMissing,
+
+    /// <summary>The server is disabled in the server list or outside the domains the Worker may connect to.</summary>
+    Blocked,
+
+    /// <summary>The check took too long or ended with an error of its own.</summary>
+    Failed,
+}
+
+/// <summary>What was done about a new start of the watched service.</summary>
+public enum ServiceStartDecision
+{
+    OnlyWatched,
+
+    /// <summary>The age of the last certain answer was too high or not known.</summary>
+    TooLate,
+}
+
 public enum InventoryOsArchitecture
 {
     X86,

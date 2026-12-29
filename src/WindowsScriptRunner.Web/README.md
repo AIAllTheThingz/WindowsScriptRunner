@@ -11,7 +11,7 @@ Windows Negotiate is the only production authentication scheme. The fallback pol
 Protected portal pages include:
 
 - `/Account/SignOut` and `/AccessDenied` safe session/denial guidance;
-- `/Administration` under the Administrator policy, with the server list, its edit page and its CSV import ([file format](../../deployment/jea/README.md#fill-the-server-list)), and the patch baselines;
+- `/Administration` under the Administrator policy, with the server list, its edit page and its CSV import ([file format](../../deployment/jea/README.md#fill-the-server-list)), the patch baselines, and the [service watch](../../deployment/jea/README.md#watch-the-dummy-service);
 - `/Jobs/Details/{jobId:guid}` after job resource authorization;
 - `/` dashboard with job counts, Worker counts, and recent jobs, limited to what the user may view;
 - `/Jobs` for the paged job list, filtered by status, under the View job rule;

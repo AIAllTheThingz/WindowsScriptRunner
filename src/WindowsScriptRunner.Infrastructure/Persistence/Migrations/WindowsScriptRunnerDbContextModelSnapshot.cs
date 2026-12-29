@@ -1062,6 +1062,69 @@ namespace WindowsScriptRunner.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("WindowsScriptRunner.Infrastructure.Persistence.Entities.ServiceWatchEntity", b =>
+                {
+                    b.Property<byte>("Id")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTimeOffset?>("LastAnsweredUtc")
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.Property<DateTimeOffset?>("LastCheckUtc")
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.Property<DateTimeOffset?>("LastProcessCreatedUtc")
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.Property<string>("LastResult")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("LastStartDecision")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset?>("LastStartSeenUtc")
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("SavedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid>("SecondServerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.Property<Guid>("WatchedServerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SecondServerId");
+
+                    b.HasIndex("WatchedServerId");
+
+                    b.ToTable("ServiceWatch", "wsr", t =>
+                        {
+                            t.HasCheckConstraint("CK_ServiceWatch_LastCheck", "([LastCheckUtc] IS NULL AND [LastResult] IS NULL AND [LastAnsweredUtc] IS NULL AND [LastProcessCreatedUtc] IS NULL AND [LastStartSeenUtc] IS NULL) OR ([LastCheckUtc] IS NOT NULL AND [LastResult] IS NOT NULL AND [LastResult] COLLATE Latin1_General_100_BIN2 IN ('Running','Stopped','Unknown','Unreachable','AccessDenied','InvalidAnswer','EndpointMissing','Blocked','Failed'))");
+
+                            t.HasCheckConstraint("CK_ServiceWatch_LastStart", "([LastStartSeenUtc] IS NULL AND [LastStartDecision] IS NULL) OR ([LastStartSeenUtc] IS NOT NULL AND [LastProcessCreatedUtc] IS NOT NULL AND [LastStartDecision] IS NOT NULL AND [LastStartDecision] COLLATE Latin1_General_100_BIN2 IN ('OnlyWatched','TooLate'))");
+
+                            t.HasCheckConstraint("CK_ServiceWatch_OnlyRow", "[Id] = 1");
+
+                            t.HasCheckConstraint("CK_ServiceWatch_Servers", "[WatchedServerId] <> [SecondServerId]");
+                        });
+                });
+
             modelBuilder.Entity("WindowsScriptRunner.Infrastructure.Persistence.Entities.WorkerCapabilityEntity", b =>
                 {
                     b.Property<Guid>("WorkerNodeId")
@@ -1356,6 +1419,21 @@ namespace WindowsScriptRunner.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("LastCollectionJobId")
                         .OnDelete(DeleteBehavior.NoAction);
+                });
+
+            modelBuilder.Entity("WindowsScriptRunner.Infrastructure.Persistence.Entities.ServiceWatchEntity", b =>
+                {
+                    b.HasOne("WindowsScriptRunner.Infrastructure.Persistence.Entities.ServerEntity", null)
+                        .WithMany()
+                        .HasForeignKey("SecondServerId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("WindowsScriptRunner.Infrastructure.Persistence.Entities.ServerEntity", null)
+                        .WithMany()
+                        .HasForeignKey("WatchedServerId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("WindowsScriptRunner.Infrastructure.Persistence.Entities.WorkerCapabilityEntity", b =>

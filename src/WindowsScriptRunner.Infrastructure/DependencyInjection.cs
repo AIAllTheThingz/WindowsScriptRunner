@@ -60,6 +60,7 @@ public static class DependencyInjection
         services.AddScoped<IManagedServerRepository, SqlManagedServerRepository>();
         services.AddScoped<IServerCollectionRepository, SqlServerCollectionRepository>();
         services.AddScoped<IPatchBaselineRepository, SqlPatchBaselineRepository>();
+        services.AddScoped<IServiceWatchRepository, SqlServiceWatchRepository>();
         services.AddScoped<ICredentialReferenceRepository, SqlCredentialReferenceRepository>();
         services.AddScoped<IJobReportRepository, SqlJobReportRepository>();
         services.AddScoped<IAuditWriter, SqlAuditWriter>();

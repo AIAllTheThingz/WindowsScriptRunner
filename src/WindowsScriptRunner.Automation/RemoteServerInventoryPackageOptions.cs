@@ -1,3 +1,5 @@
+using WindowsScriptRunner.Domain.ValueObjects;
+
 namespace WindowsScriptRunner.Automation;
 
 public sealed class RemoteServerInventoryPackageOptions
@@ -24,4 +26,10 @@ public sealed class RemoteServerInventoryPackageOptions
 
     /// <summary>Whether the Worker sets the patch baselines from Microsoft's update feed, over the internet.</summary>
     public bool UpdateBaselinesFromMicrosoft { get; set; }
+
+    /// <summary>Whether the Worker checks the service of the service watch rule once a minute.</summary>
+    public bool WatchService { get; set; }
+
+    internal bool Allows(ServerName server) =>
+        AllowedDomainSuffixes.Any(suffix => server.Value.EndsWith($".{suffix}", StringComparison.OrdinalIgnoreCase));
 }

@@ -10,6 +10,7 @@ It owns:
 - Worker nodes and capabilities;
 - `ManagedServer`, one entry in the server list, whose `ServerName` accepts only full DNS names;
 - `PatchBaseline`, the lowest acceptable update revision of one Windows build;
+- `ServiceWatch`, the one service watch rule, what its last checks found, and the decision about a new start;
 - credential references that contain no raw credential material;
 - bounded audit events; and
 - the immutable `JobReport` envelope with typed `LocalHostInventoryReportPayload`.

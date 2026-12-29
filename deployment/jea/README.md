@@ -9,6 +9,9 @@ self-signed test certificate. Its [pilot](../../docs/validation-report.md#pilot-
 there on 2026-12-26: 8 servers were collected, and 2 more list entries failed as planned. Other Windows versions and
 a server that waits for a restart are **NotRun**. In production, start with about 10 servers before wider use.
 
+The same scripts register a second endpoint, which [watches the dummy service](#watch-the-dummy-service). It is
+**NotRun** on a real server.
+
 ## What it installs
 
 `Register-WsrInventoryEndpoint.ps1` copies the module `WindowsScriptRunner.Inventory` to
@@ -142,6 +145,58 @@ no enabled servers or a package that is not registered. An installed service log
 under the source `WindowsScriptRunner.Worker`, but only warnings and errors, and these reasons are neither. To see them,
 set `Logging:EventLog:LogLevel:WindowsScriptRunner.Worker` to `Information` in the protected configuration and restart
 the Worker service. The [Worker installer](../windows-service/README.md#event-log) registers the source.
+
+## Watch the dummy service
+
+The Worker can ask one server about once a minute whether the service `WsrDummy` runs, and record each new start. This is
+the watching part of [ADR 0011](../../docs/decisions/0011-watch-one-service-and-start-another.md). It is for a test domain,
+off by default, and starts nothing. The service does nothing; its name is fixed in reviewed code. Collection must
+[already be turned on](#turn-on-collection), because the watch uses the same package setting, domains and account.
+
+1. Apply the migration `AddServiceWatch` and update the Worker and the portal.
+2. On the watched server, install the service with
+   [`Install-WsrDummyService.ps1`](../../PSScripts/Install-WsrDummyService.ps1). It stays stopped and starts only by hand.
+3. Sign `WindowsScriptRunner.ServiceWatch.psd1` and `.psm1`, and register the endpoint in an elevated 64-bit Windows
+   PowerShell 5.1. This endpoint refuses `-AllowUnsignedModule`, also in a test lab:
+
+   ```powershell
+   .\jea\Register-WsrInventoryEndpoint.ps1 -Endpoint ServiceWatch -CollectorAccount 'CONTOSO\wsr-worker$' -ExpectedDomain contoso.com -SignerThumbprint <thumbprint>
+   ```
+
+   The endpoint offers one function without parameters, `Get-WsrWatchedService`. It returns the state of the service and the
+   time when its process was created. It has the same limits as the inventory endpoint, and the two do not depend on each other.
+4. On every Worker host, run [`Install-ReviewedAutomationArtifact.ps1 -Package ServiceWatch`](../powershell/README.md) with the
+   same `InstallRoot` and `ServiceAccount` as for `RemoteServerInventory`.
+5. Set `Automation:RemoteServerInventory:WatchService` to `true` in the protected configuration of every Worker, and restart
+   the Worker service. A Worker with this setting does not start when the script is missing or changed.
+6. An administrator opens **Administration**, then **Service watch**, and chooses the watched server and a second server.
+   Both must be enabled in the [server list](#fill-the-server-list). The second one is only saved for now. The page then shows the last check, the last certain answer and the last new start.
+
+| Last check | Meaning |
+| --- | --- |
+| Running, Stopped | The server said so for certain |
+| Not certain | The service is not installed, or it was just starting or stopping |
+| Not reachable, Access denied, Invalid answer, Endpoint not registered | As in the table [above](#collect-and-read-the-results), but the connection has 5 seconds, and the endpoint is registered with `-Endpoint ServiceWatch` as in step 3 |
+| Not asked | The server is disabled in the server list or outside `AllowedDomainSuffixes` |
+| Failed | The check failed for another reason or took longer than 30 seconds |
+
+A start counts when the process has another creation time than the last one that was saved. The first certain answer
+after the rule is saved or changed is only the starting point. A start that comes more than 10 minutes after the last certain
+answer is recorded as *too late*. A service that starts and stops again between two checks is not seen. Each new start is an
+audit event by `system:service-watch`; a check without one writes no event. Each check leaves entries in the Security log
+of the watched server.
+
+To stop watching, set `WatchService` to `false` in the protected configuration of every Worker and restart the Worker
+service. To remove everything from the server, unregister the endpoint
+first and then remove the service:
+
+```powershell
+.\jea\Unregister-WsrInventoryEndpoint.ps1 -ExpectedMachineGuid <guid> -Endpoint ServiceWatch
+```
+
+```powershell
+.\Install-WsrDummyService.ps1 -Remove
+```
 
 ## Set the patch baselines
 

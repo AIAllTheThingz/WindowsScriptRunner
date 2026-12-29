@@ -59,6 +59,7 @@ public sealed class DependencyInjectionTests
         Assert.NotNull(firstScope.ServiceProvider.GetRequiredService<IWorkerNodeRepository>());
         Assert.NotNull(firstScope.ServiceProvider.GetRequiredService<IManagedServerRepository>());
         Assert.NotNull(firstScope.ServiceProvider.GetRequiredService<IPatchBaselineRepository>());
+        Assert.NotNull(firstScope.ServiceProvider.GetRequiredService<IServiceWatchRepository>());
         Assert.NotNull(firstScope.ServiceProvider.GetRequiredService<ICredentialReferenceRepository>());
         Assert.NotNull(firstScope.ServiceProvider.GetRequiredService<IJobReportRepository>());
         Assert.NotNull(firstScope.ServiceProvider.GetRequiredService<IAuditWriter>());

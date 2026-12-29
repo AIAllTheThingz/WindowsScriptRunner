@@ -1,6 +1,6 @@
 # Database schema
 
-The current schema includes the initial aggregate model, durable worker leases, the typed Local Host Inventory report, accepted DryRun evidence, the server list, server collection results, and patch baselines. It is created by seven migrations; see [database migrations](database-migrations.md).
+The current schema includes the initial aggregate model, durable worker leases, the typed Local Host Inventory report, accepted DryRun evidence, the server list, server collection results, patch baselines, and the service watch rule. It is created by eight migrations; see [database migrations](database-migrations.md).
 
 No table stores a Web identity, session, role, or approval fingerprint. Authenticated SID mapping and approval fingerprints are calculated from the Windows token and trusted persisted state, including the DryRun evidence columns of `wsr.Jobs`.
 
@@ -15,6 +15,7 @@ The initial migration creates the `wsr` schema and uses `wsr.__EFMigrationsHisto
 - `Servers`, the managed server list, unique by lower-case full DNS name
 - `ServerCollections`, one row for each server in a collection run, keyed by its job; check constraints allow a complete result, a failure reason, or neither
 - `PatchBaselines`, the lowest acceptable update revision for each Windows build
+- `ServiceWatch`, the one service watch rule and what its last checks found
 - append-only `AuditEvents` with `AuditEventProperties`
 
 Foreign keys preserve aggregate ownership and use explicit delete behavior. Script-to-version, version-to-child, job-to-child, worker-to-capability, and audit-to-property relationships cascade only within their aggregate. Jobs use a composite `(ScriptDefinitionId, ScriptVersionId)` foreign key to ensure the pinned version belongs to the pinned script. Job-to-script, job-to-version, and execution-to-worker relationships use `NO ACTION`, so historical jobs cannot disappear through cross-aggregate deletion.
@@ -58,3 +59,5 @@ The primary key is deterministic. Unique indexes on `(JobId, PackageId, SchemaVe
 When a retention period is configured, the Worker deletes old rows of `wsr.ServerCollections` together with their jobs; the targets, executions and lease of each job follow by cascade. It keeps every row that is open, that `LastCollectionJobId` points to, or that holds the newest successful answer of its server. Audit events have no foreign key to jobs and stay. The existing index on job status and update time finds the old rows, so no index was added.
 
 `wsr.PatchBaselines` has one row for each Windows build, keyed by `Build`, with the lowest acceptable `Revision`, the `ReleaseDate` of that update, the updated time, and a `rowversion`. `CK_PatchBaselines_Numbers` requires a positive build and a revision of 0 or more. The patch report is calculated when it is opened and is not stored.
+
+`wsr.ServiceWatch` holds at most one row, because `CK_ServiceWatch_OnlyRow` allows only the key `1`. It has the two servers, which must differ, who saved the rule and when, and a `rowversion`. Six more columns hold what the checks found: the last check and its result, the last certain answer, the creation time of the last process, and the last new start with its decision. `CK_ServiceWatch_LastCheck` and `CK_ServiceWatch_LastStart` allow only the known results and complete groups of values. All times are SQL Server UTC except `LastProcessCreatedUtc`, which comes from the watched server and is only compared for equality. The foreign keys to `wsr.Servers` use `NO ACTION`. The service name is not stored.

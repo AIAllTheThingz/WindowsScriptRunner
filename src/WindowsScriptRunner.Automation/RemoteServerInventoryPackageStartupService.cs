@@ -16,6 +16,11 @@ internal sealed class RemoteServerInventoryPackageStartupService(
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         _ = artifactFactory.Resolve(RemoteServerInventoryJobWorkHandler.Artifact);
+        if (options.Value.WatchService)
+        {
+            _ = artifactFactory.Resolve(WatchedServiceReader.Artifact);
+        }
+
         var registered = options.Value.RegisterOnStartup &&
             await ReviewedPackageRegistration.RegisterAsync(
                 scopeFactory,

@@ -489,6 +489,115 @@ public sealed class PortalWebFlowTests
         Assert.Equal((2, 2), (factory.State.AuditCount, factory.State.CommitCount));
     }
 
+    [Fact]
+    public async Task ServiceWatchRequiresAnAdministratorAndAntiforgery()
+    {
+        using var factory = new PortalWebApplicationFactory();
+        using var client = factory.CreateClient();
+        const string path = "/Administration/ServiceWatch";
+        const string otherGroups = $"{OperatorGroupSid}|{ReportReaderGroupSid}|{ApproverGroupSid}";
+        var servers = AddServers(factory.State);
+        var form = new Dictionary<string, string>
+        {
+            ["WatchedServerId"] = servers[0].Id.ToString(),
+            ["SecondServerId"] = servers[1].Id.ToString(),
+        };
+
+        foreach (var method in new[] { HttpMethod.Get, HttpMethod.Post })
+        {
+            Assert.Equal(
+                HttpStatusCode.Unauthorized,
+                (await client.SendAsync(new HttpRequestMessage(method, path))).StatusCode);
+            Assert.Equal(
+                HttpStatusCode.Forbidden,
+                (await SendAsAsync(client, method, path, RequesterSid, otherGroups, form)).StatusCode);
+        }
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await SendAsAsync(client, HttpMethod.Get, path, RequesterSid, AdministratorGroupSid)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await SendAsAsync(client, HttpMethod.Post, path, RequesterSid, AdministratorGroupSid, form)).StatusCode);
+        Assert.Null(factory.State.Watch);
+        Assert.Equal(0, factory.State.CommitCount);
+    }
+
+    [Fact]
+    public async Task AdministratorSavesTheServiceWatchAndSeesWhatWasFound()
+    {
+        using var factory = new PortalWebApplicationFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        const string path = "/Administration/ServiceWatch";
+        const string overdue = "has not checked the service for more than 5 minutes";
+        var servers = AddServers(factory.State);
+        async Task<string> OpenAsync() =>
+            await (await SendAsAsync(client, HttpMethod.Get, path, RequesterSid, AdministratorGroupSid))
+                .Content.ReadAsStringAsync();
+        var empty = await OpenAsync();
+        var token = ExtractAntiforgeryToken(empty);
+        Task<HttpResponseMessage> SaveAsync(string watched, string second, DateTimeOffset? expected = null) =>
+            SendAsAsync(client, HttpMethod.Post, path, RequesterSid, AdministratorGroupSid, new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = token,
+                ["WatchedServerId"] = watched,
+                ["SecondServerId"] = second,
+                ["ExpectedUpdatedUtc"] = expected?.ToString("O") ?? "",
+            });
+        var (first, other) = (servers[0].Id.ToString(), servers[1].Id.ToString());
+
+        Assert.Contains("There is no rule yet", empty, StringComparison.Ordinal);
+        Assert.DoesNotContain("retired.contoso.com", empty, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SaveAsync("", other)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SaveAsync(Guid.NewGuid().ToString(), other)).StatusCode);
+        var same = await SaveAsync(first, first);
+        Assert.Equal(HttpStatusCode.BadRequest, same.StatusCode);
+        Assert.Contains("must be different", await same.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Null(factory.State.Watch);
+
+        Assert.Equal(HttpStatusCode.Found, (await SaveAsync(first, other)).StatusCode);
+        var saved = factory.State.Watch!;
+        Assert.Equal((servers[0].Id, servers[1].Id), (saved.WatchedServerId, saved.SecondServerId));
+        var stale = await SaveAsync(other, first);
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        Assert.Contains("nothing was saved", await stale.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal((1, 1), (factory.State.AuditCount, factory.State.CommitCount));
+
+        var waiting = await OpenAsync();
+        Assert.Contains("Not checked yet", waiting, StringComparison.Ordinal);
+        Assert.DoesNotContain(overdue, waiting, StringComparison.Ordinal);
+        factory.State.Watch = new ServiceWatch(
+            saved.WatchedServerId, saved.SecondServerId, saved.SavedBy, saved.UpdatedUtc.AddMinutes(-6));
+        Assert.Contains(overdue, await OpenAsync(), StringComparison.Ordinal);
+        factory.State.Watch = saved;
+        saved.RecordCheck(saved.UpdatedUtc.AddMinutes(-7), ServiceWatchResult.Stopped);
+        saved.RecordCheck(saved.UpdatedUtc.AddMinutes(-6), ServiceWatchResult.Running, saved.UpdatedUtc);
+        var late = await OpenAsync();
+        Assert.Contains(overdue, late, StringComparison.Ordinal);
+        Assert.Contains("<td>Recorded only</td>", late, StringComparison.Ordinal);
+        Assert.Contains("<td>2026-08-01 07:54:00</td>", late, StringComparison.Ordinal);
+
+        // A server of the rule that was disabled later is still shown, so that saving does not change the rule.
+        servers[1].Update("Production", "Web team", false, saved.UpdatedUtc);
+        Assert.Matches(
+            $"<option selected=\"selected\" value=\"{other}\">web02.contoso.com \\(disabled\\)</option>",
+            await OpenAsync());
+        Assert.Equal(HttpStatusCode.Found, (await SaveAsync(other, first, saved.UpdatedUtc)).StatusCode);
+        Assert.Equal(servers[1].Id, factory.State.Watch!.WatchedServerId);
+    }
+
+    private static List<ManagedServer> AddServers(PortalState state)
+    {
+        state.Servers.AddRange(new[] { "web01", "web02", "retired" }.Select(name => new ManagedServer(
+            ManagedServerId.New(),
+            new ServerName($"{name}.contoso.com"),
+            "Production",
+            "Web team",
+            name != "retired",
+            state.Job.CreatedUtc)));
+        return state.Servers;
+    }
+
     [Theory]
     [InlineData("/Reports/Patches")]
     [InlineData("/Reports/Patches?handler=Csv")]
@@ -528,6 +637,7 @@ public sealed class PortalWebFlowTests
     [InlineData("/Reports/Patches")]
     [InlineData("/Administration/Servers")]
     [InlineData("/Administration/PatchBaselines")]
+    [InlineData("/Administration/ServiceWatch")]
     public async Task PagesShowTimesInTheConfiguredTimeZone(string path)
     {
         using var factory = new PortalWebApplicationFactory();
@@ -538,6 +648,8 @@ public sealed class PortalWebFlowTests
             new("web01.contoso.com", "Production", "Web team", now, "Windows", 20348, 5700, false));
         factory.State.Servers.Add(new ManagedServer(
             ManagedServerId.New(), new ServerName("web01.contoso.com"), "Production", "Web team", true, now));
+        factory.State.Watch = new ServiceWatch(
+            factory.State.Servers[0].Id, ManagedServerId.New(), new UserIdentity("test"), now);
 
         var response = await SendAsAsync(
             client,
@@ -1234,6 +1346,7 @@ public sealed class PortalWebFlowTests
                 services.RemoveAll<IManagedServerRepository>();
                 services.RemoveAll<IServerCollectionRepository>();
                 services.RemoveAll<IPatchBaselineRepository>();
+                services.RemoveAll<IServiceWatchRepository>();
                 services.RemoveAll<IAuditWriter>();
                 services.RemoveAll<IUnitOfWork>();
                 services.RemoveAll<IWorkerCoordinationClock>();
@@ -1251,6 +1364,7 @@ public sealed class PortalWebFlowTests
                 services.AddScoped<IManagedServerRepository, PortalServerRepository>();
                 services.AddScoped<IServerCollectionRepository, PortalServerCollectionRepository>();
                 services.AddScoped<IPatchBaselineRepository, PortalPatchBaselineRepository>();
+                services.AddScoped<IServiceWatchRepository, PortalServiceWatchRepository>();
                 services.AddScoped<IAuditWriter, PortalAuditWriter>();
                 services.AddScoped<IUnitOfWork, PortalUnitOfWork>();
                 services.AddSingleton<IWorkerCoordinationClock, PortalClock>();
@@ -1356,6 +1470,7 @@ public sealed class PortalWebFlowTests
         internal string SecureReference { get; }
         internal List<ManagedServer> Servers { get; } = [];
         internal List<PatchBaseline> Baselines { get; } = [];
+        internal ServiceWatch? Watch { get; set; }
         internal List<ServerPatchStateResponse> PatchStates { get; } = [];
         internal Guid? CollectionRunId { get; set; }
         internal int AuditCount { get; set; }
@@ -1782,6 +1897,20 @@ public sealed class PortalWebFlowTests
         }
 
         public Task UpdateAsync(PatchBaseline baseline, CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class PortalServiceWatchRepository(PortalState state) : IServiceWatchRepository
+    {
+        public Task<ServiceWatch?> GetAsync(CancellationToken cancellationToken) => Task.FromResult(state.Watch);
+
+        public Task AddAsync(ServiceWatch watch, CancellationToken cancellationToken) =>
+            UpdateAsync(watch, cancellationToken);
+
+        public Task UpdateAsync(ServiceWatch watch, CancellationToken cancellationToken)
+        {
+            state.Watch = watch;
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class PortalServerRepository(PortalState state) : IManagedServerRepository
