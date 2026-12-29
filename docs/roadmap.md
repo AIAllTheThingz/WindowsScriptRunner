@@ -16,6 +16,7 @@ reports. Development proceeds in this order, one pull request per change:
 | 3 | Portal job list, Workers page, and dashboard | Complete ([PR #23](https://github.com/AIAllTheThingz/WindowsScriptRunner/pull/23)) |
 | 4 | Server inventory and patch-level report against remote servers | Complete, off by default; the pilot of about 10 servers in [ADR 0010](decisions/0010-remote-server-inventory-and-patch-reports.md) [passed in a test domain](validation-report.md#pilot-with-10-listed-servers-in-a-test-domain), not in production; next is the last open point there, which forests trust the Worker's forest |
 | 5 | Watch one dummy service in the test domain and start it on a second server; the first change that the application makes to a server | In progress; design accepted in [ADR 0011](decisions/0011-watch-one-service-and-start-another.md), and its [first test](validation-report.md#first-test-for-starting-a-service-on-a-second-server) supports it. The part that only watches is [built](validation-report.md#service-watch-without-a-real-server) and off by default; next it watches for at least one day in the test domain. The start is not built |
+| 6 | Restart services, restart servers and install updates from the portal, with a trial run and an approval by a second person | Planned; design accepted in [ADR 0012](decisions/0012-actions-that-change-servers.md); its first test needs its own approval and comes before any code. It follows the start in step 5. Installing updates also waits until it is known how the servers get them today |
 
 Step 4 is delivered in five pull requests:
 
@@ -172,7 +173,7 @@ These items are deliberately outside Phases 9–11:
 1. Additional reviewed local ReadOnly packages.
 2. Package lifecycle and discovery beyond the compiled allowlist.
 3. Typed report families beyond the patch-level report.
-4. Side-effecting automation beyond step 5, including installing patches.
+4. Side-effecting automation beyond steps 5 and 6.
 
 Each item requires its own scoped design, threat analysis, authorization model, failure and recovery
 behavior, tests, and approval before it can enter the execution roadmap. Arbitrary script upload or
